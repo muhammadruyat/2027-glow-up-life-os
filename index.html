@@ -13,6 +13,28 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="splash" role="status" aria-label="Memuat 2027 Glow-Up dan Life OS">
+  <div class="splash-glow" aria-hidden="true"></div>
+  <div class="splash-stage" aria-hidden="true">
+    <div class="splash-scene">
+      <div class="splash-ring r1"><i></i></div>
+      <div class="splash-ring r2"><i></i></div>
+      <div class="splash-ring r3"><i></i></div>
+      <div class="splash-orb"><span>🦕</span></div>
+      <div class="splash-chip c1">💰</div>
+      <div class="splash-chip c2">🥗</div>
+      <div class="splash-chip c3">🏋️</div>
+      <div class="splash-chip c4">🎓</div>
+    </div>
+    <div class="splash-shadow"></div>
+  </div>
+  <div class="splash-text">
+    <div class="splash-title">2027 Glow-Up<br><span class="grad-text">&amp; Life OS</span></div>
+    <div class="splash-sub">Keuangan · Diet · Gym · Skincare · Kuliah UT</div>
+    <div class="splash-bar"><i></i></div>
+    <div class="splash-skip">Ketuk untuk lewati</div>
+  </div>
+</div>
 <div class="orb3" aria-hidden="true"></div>
 <div class="shell">
 
@@ -58,7 +80,7 @@
           <div class="statgrid">
             <div class="stat"><div class="v">19 → 20 th</div><div class="k">Ulang tahun Apr 2027</div></div>
             <div class="stat"><div class="v">167 cm</div><div class="k">Tinggi badan</div></div>
-            <div class="stat"><div class="v" id="dashWeight">80+ kg</div><div class="k">Berat sekarang</div></div>
+            <div class="stat"><div class="v" id="dashWeight">0 kg</div><div class="k">Berat sekarang</div></div>
             <div class="stat"><div class="v">66–72 kg</div><div class="k">Target berat sehat</div></div>
           </div>
           <p class="hint mt">Fokus: defisit kalori ringan + protein cukup + latihan beban, bukan diet ekstrem. Turun 0,5–0,75 kg/minggu sudah sangat bagus.</p>
@@ -112,7 +134,7 @@
         <div class="btnrow">
           <button class="btn" id="exportBtn">⬇️ Export JSON</button>
           <button class="btn" id="importBtn">⬆️ Import JSON</button>
-          <button class="btn danger" id="resetBtn">↺ Reset ke Default</button>
+          <button class="btn danger" id="resetBtn">↺ Reset ke 0</button>
         </div>
         <input type="file" id="importFile" accept="application/json,.json" hidden>
       </div>
@@ -134,7 +156,7 @@
             <div class="stat"><div class="v" id="finIncome">Rp0</div><div class="k">Total pemasukan / bln</div></div>
             <div class="stat"><div class="v" id="finExpense">Rp0</div><div class="k">Total pengeluaran / bln</div></div>
           </div>
-          <div id="finWarn" class="note mt" hidden>⚠️ Surplus nol/negatif — ETA target tidak bisa dihitung. Kurangi pengeluaran atau tambah pemasukan dulu ya.</div>
+          <div id="finWarn" class="note mt" hidden>⚠️ Menunggu data — isi pemasukan, pengeluaran, dan budget target di bawah ini, ETA langsung terhitung otomatis.</div>
         </div>
 
         <div class="card">

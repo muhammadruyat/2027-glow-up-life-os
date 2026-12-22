@@ -182,3 +182,55 @@ ul.tight li{margin:4px 0}
 canvas.chart{width:100%;max-width:100%;height:220px;display:block}
 .footer-note{text-align:center;color:var(--muted2);font-size:.8rem;margin-top:26px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ---------- Splash screen 3D modern ---------- */
+#splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;padding:24px;overflow:hidden;background:radial-gradient(120% 90% at var(--sx,50%) var(--sy,42%),#16213f 0%,#0b1120 46%,#05080f 100%);
+  transition:opacity .5s ease,transform .5s ease;cursor:pointer}
+#splash.splash-out{opacity:0;transform:scale(1.06);pointer-events:none}
+.splash-glow{position:absolute;width:min(88vw,520px);aspect-ratio:1;border-radius:50%;filter:blur(70px);opacity:.75;pointer-events:none;
+  background:conic-gradient(from 20deg,#6d28d9,#0e7490,#059669,#6d28d9);animation:splashSpin 9s linear infinite}
+.splash-stage{position:relative;width:min(72vw,300px);aspect-ratio:1;perspective:900px;animation:splashIn .8s cubic-bezier(.2,1.4,.3,1) both}
+.splash-scene{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .35s ease-out;animation:splashFloat 3.2s ease-in-out infinite}
+.splash-orb{position:absolute;left:50%;top:50%;width:46%;aspect-ratio:1;transform:translate(-50%,-50%) translateZ(70px);
+  border-radius:34% 66% 58% 42%/45% 38% 62% 55%;display:grid;place-items:center;
+  background:radial-gradient(circle at 30% 24%,rgba(255,255,255,.95),rgba(167,139,250,.85) 26%,rgba(56,189,248,.75) 55%,rgba(5,150,105,.9) 100%);
+  box-shadow:0 34px 70px rgba(0,0,0,.65),inset 0 -18px 34px rgba(4,10,24,.45),inset 0 14px 26px rgba(255,255,255,.55),0 0 70px rgba(99,102,241,.65);
+  animation:splashMorph 6s ease-in-out infinite}
+.splash-orb span{font-size:clamp(52px,16vw,76px);filter:drop-shadow(0 10px 14px rgba(0,0,0,.45));transform:translateZ(40px)}
+.splash-ring{position:absolute;left:50%;top:50%;border-radius:50%;transform-style:preserve-3d;pointer-events:none}
+.splash-ring i{position:absolute;top:-6px;left:50%;width:12px;height:12px;border-radius:50%;box-shadow:0 0 16px currentColor}
+.splash-ring.r1{width:78%;aspect-ratio:1;border:2px solid rgba(167,139,250,.75);color:#a78bfa;
+  transform:translate(-50%,-50%) rotateX(72deg);animation:splashOrbit 5s linear infinite}
+.splash-ring.r2{width:96%;aspect-ratio:1;border:2px dashed rgba(56,189,248,.6);color:#38bdf8;
+  transform:translate(-50%,-50%) rotateX(64deg) rotateY(18deg);animation:splashOrbitRev 8s linear infinite}
+.splash-ring.r3{width:62%;aspect-ratio:1;border:1.5px solid rgba(52,211,153,.7);color:#34d399;
+  transform:translate(-50%,-50%) rotateX(80deg) rotateY(-24deg);animation:splashOrbit 3.6s linear infinite}
+.splash-ring i{background:currentColor}
+.splash-chip{position:absolute;width:52px;height:52px;border-radius:17px;display:grid;place-items:center;font-size:25px;
+  background:linear-gradient(150deg,rgba(255,255,255,.22),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.35);
+  backdrop-filter:blur(10px);box-shadow:0 18px 36px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.5)}
+.splash-chip.c1{left:-2%;top:14%;transform:translateZ(95px) rotate(-10deg);animation:splashBob 2.6s ease-in-out infinite}
+.splash-chip.c2{right:-2%;top:8%;transform:translateZ(55px) rotate(9deg);animation:splashBob 3s .3s ease-in-out infinite}
+.splash-chip.c3{left:2%;bottom:8%;transform:translateZ(45px) rotate(7deg);animation:splashBob 2.8s .6s ease-in-out infinite}
+.splash-chip.c4{right:0;bottom:16%;transform:translateZ(110px) rotate(-8deg);animation:splashBob 2.4s .15s ease-in-out infinite}
+.splash-shadow{position:absolute;left:50%;bottom:-4%;width:62%;height:26px;transform:translateX(-50%);border-radius:50%;
+  background:radial-gradient(ellipse,rgba(0,0,0,.75),transparent 70%);filter:blur(7px);animation:splashShadow 3.2s ease-in-out infinite}
+.splash-text{text-align:center;animation:splashIn .8s .15s cubic-bezier(.2,1.4,.3,1) both;position:relative;z-index:1}
+.splash-title{font-size:clamp(1.9rem,8vw,2.7rem);font-weight:850;line-height:1.08;letter-spacing:-.03em;text-shadow:0 14px 34px rgba(0,0,0,.6)}
+.splash-sub{color:var(--muted);font-size:.9rem;margin-top:9px}
+.splash-bar{width:min(62vw,240px);height:7px;margin:20px auto 0;border-radius:999px;overflow:hidden;
+  background:rgba(255,255,255,.12);box-shadow:inset 0 2px 5px rgba(0,0,0,.55)}
+.splash-bar i{display:block;height:100%;width:0;border-radius:999px;background:var(--grad);
+  box-shadow:0 0 16px rgba(99,102,241,.9);animation:splashLoad 1.45s ease forwards}
+.splash-skip{color:var(--muted2);font-size:.76rem;margin-top:12px}
+@keyframes splashIn{from{opacity:0;transform:translateY(26px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes splashFloat{0%,100%{margin-top:0}50%{margin-top:-13px}}
+@keyframes splashBob{0%,100%{margin-top:0}50%{margin-top:-11px}}
+@keyframes splashShadow{0%,100%{transform:translateX(-50%) scale(1);opacity:.85}50%{transform:translateX(-50%) scale(.82);opacity:.55}}
+@keyframes splashSpin{to{transform:rotate(360deg)}}
+@keyframes splashMorph{0%,100%{border-radius:34% 66% 58% 42%/45% 38% 62% 55%}50%{border-radius:58% 42% 36% 64%/40% 60% 40% 60%}}
+@keyframes splashOrbit{from{rotate:0deg}to{rotate:360deg}}
+@keyframes splashOrbitRev{from{rotate:360deg}to{rotate:0deg}}
+@keyframes splashLoad{to{width:100%}}
+@media(prefers-reduced-motion:reduce){#splash{transition:none}.splash-bar i{animation:none;width:100%}}
+

@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data: localStorage kunci "lifeos2027.v1"
+   Data: localStorage kunci "lifeos2027.v2" (v2 = semua data mulai dari 0)
    ============================================================ */
 
 /* ---------- Fungsi murni ETA waterfall (bisa diuji terpisah) ----------
@@ -10,10 +10,8 @@
    dibagi surplus bulanan = lama (dalam bulan) sampai tercapai,
    dihitung mengalir terus dari tanggal acuan (pemasukan harian
    seperti Maxim membuat target bisa tercapai di tengah bulan).
-   Contoh default per 22 Des 2026:
-   HP  (2.500.000-984.535)/1.464.280 = 1,03 bln -> Jan 2027
-   Laptop kumulatif 5.015.465/1.464.280 = 3,42 bln -> Apr 2027
-   UKT kumulatif 8.215.465/1.464.280 = 5,61 bln -> Jun 2027        */
+   Aman saat semua data 0: target 0 / surplus 0 menampilkan status
+   "Menunggu data" — tidak pernah NaN/Infinity.                       */
 function computeETA(saldo, surplus, targets, refDate) {
   var MONTHS = ["Januari","Februari","Maret","April","Mei","Juni","Juli",
                 "Agustus","September","Oktober","November","Desember"];
@@ -24,19 +22,21 @@ function computeETA(saldo, surplus, targets, refDate) {
     var needCumulative = (cumulativeBefore + t.amount) - saldo;
     cumulativeBefore += t.amount;
     var etaDate = null, etaLabel = "—", months = null;
-    if (needCumulative <= 0) {
+    if (!(t.amount > 0)) {
+      etaLabel = "Menunggu data";
+    } else if (needCumulative <= 0) {
       etaDate = ref; months = 0; etaLabel = "Sudah tercapai 🎉";
     } else if (surplus > 0) {
       months = needCumulative / surplus;
       etaDate = new Date(ref.getTime() + months * 30.4375 * 86400000);
       etaLabel = MONTHS[etaDate.getMonth()] + " " + etaDate.getFullYear();
     } else {
-      etaLabel = "Surplus ≤ 0";
+      etaLabel = "Menunggu data";
     }
     return {
       id: t.id, label: t.label, icon: t.icon || "🎯", amount: t.amount,
       allocated: allocated,
-      pct: t.amount > 0 ? Math.min(100, allocated / t.amount * 100) : 100,
+      pct: t.amount > 0 ? Math.min(100, allocated / t.amount * 100) : 0,
       needCumulative: Math.max(0, needCumulative),
       months: months, etaDate: etaDate, etaLabel: etaLabel
     };
@@ -67,24 +67,24 @@ var DAYS_ID = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
 /* ---------- Data default ---------- */
 function defaultState() {
   return {
-    saldoAwal: 984535,
+    saldoAwal: 0,
     income: [
-      { id: uid(), label: "Gaji XL", amount: 3175387 },
-      { id: uid(), label: "Maxim", amount: 500000 }
+      { id: uid(), label: "Gaji XL", amount: 0 },
+      { id: uid(), label: "Maxim", amount: 0 }
     ],
     expense: [
-      { id: uid(), label: "Kost", amount: 650000 },
-      { id: uid(), label: "Makan", amount: 861107 },
-      { id: uid(), label: "Bensin", amount: 250000 },
-      { id: uid(), label: "Kuota", amount: 100000 },
-      { id: uid(), label: "Skincare", amount: 150000 },
-      { id: uid(), label: "Gym", amount: 150000 },
-      { id: uid(), label: "Lain-lain", amount: 50000 }
+      { id: uid(), label: "Kost", amount: 0 },
+      { id: uid(), label: "Makan", amount: 0 },
+      { id: uid(), label: "Bensin", amount: 0 },
+      { id: uid(), label: "Kuota", amount: 0 },
+      { id: uid(), label: "Skincare", amount: 0 },
+      { id: uid(), label: "Gym", amount: 0 },
+      { id: uid(), label: "Lain-lain", amount: 0 }
     ],
     targets: [
-      { id: "hp", label: "HP (Samsung A34 5G / sekelas)", icon: "📱", amount: 2500000 },
-      { id: "laptop", label: "Laptop UT (ThinkPad / Swift 3)", icon: "💻", amount: 3500000 },
-      { id: "ukt", label: "UKT UT (semester pertama)", icon: "🎓", amount: 3200000 }
+      { id: "hp", label: "HP (Samsung A34 5G / sekelas)", icon: "📱", amount: 0 },
+      { id: "laptop", label: "Laptop UT (ThinkPad / Swift 3)", icon: "💻", amount: 0 },
+      { id: "ukt", label: "UKT UT (semester pertama)", icon: "🎓", amount: 0 }
     ],
     transactions: [],
     day: { date: todayStr(), waterMl: 0, foodLog: [], missions: {}, skin: {} },
@@ -97,22 +97,22 @@ function defaultState() {
       "Rutinitas malam 21.00 + tidur cukup"
     ],
     shopping: [
-      { cat: "Protein", name: "Dada ayam 1 kg", price: 45000, done: false },
-      { cat: "Protein", name: "Telur 1 papan (30 butir)", price: 55000, done: false },
-      { cat: "Protein", name: "Tempe 4 papan", price: 20000, done: false },
-      { cat: "Protein", name: "Tahu 2 bungkus", price: 12000, done: false },
-      { cat: "Protein", name: "Ikan kembung / tongkol 500 g", price: 25000, done: false },
-      { cat: "Karbohidrat", name: "Beras 3 kg", price: 45000, done: false },
-      { cat: "Karbohidrat", name: "Oatmeal 500 g", price: 30000, done: false },
-      { cat: "Karbohidrat", name: "Kentang 1 kg", price: 18000, done: false },
-      { cat: "Sayur & Buah", name: "Bayam / kangkung 3 ikat", price: 9000, done: false },
-      { cat: "Sayur & Buah", name: "Wortel + buncis 500 g", price: 15000, done: false },
-      { cat: "Sayur & Buah", name: "Pisang 1 sisir", price: 20000, done: false },
-      { cat: "Sayur & Buah", name: "Timun + tomat", price: 12000, done: false },
-      { cat: "Bumbu & Lainnya", name: "Bawang merah + putih", price: 20000, done: false },
-      { cat: "Bumbu & Lainnya", name: "Cabai + bumbu dapur", price: 15000, done: false },
-      { cat: "Bumbu & Lainnya", name: "Minyak goreng 1 L", price: 20000, done: false },
-      { cat: "Bumbu & Lainnya", name: "Kecap + saus sambal", price: 15000, done: false }
+      { cat: "Protein", name: "Dada ayam 1 kg", price: 0, done: false },
+      { cat: "Protein", name: "Telur 1 papan (30 butir)", price: 0, done: false },
+      { cat: "Protein", name: "Tempe 4 papan", price: 0, done: false },
+      { cat: "Protein", name: "Tahu 2 bungkus", price: 0, done: false },
+      { cat: "Protein", name: "Ikan kembung / tongkol 500 g", price: 0, done: false },
+      { cat: "Karbohidrat", name: "Beras 3 kg", price: 0, done: false },
+      { cat: "Karbohidrat", name: "Oatmeal 500 g", price: 0, done: false },
+      { cat: "Karbohidrat", name: "Kentang 1 kg", price: 0, done: false },
+      { cat: "Sayur & Buah", name: "Bayam / kangkung 3 ikat", price: 0, done: false },
+      { cat: "Sayur & Buah", name: "Wortel + buncis 500 g", price: 0, done: false },
+      { cat: "Sayur & Buah", name: "Pisang 1 sisir", price: 0, done: false },
+      { cat: "Sayur & Buah", name: "Timun + tomat", price: 0, done: false },
+      { cat: "Bumbu & Lainnya", name: "Bawang merah + putih", price: 0, done: false },
+      { cat: "Bumbu & Lainnya", name: "Cabai + bumbu dapur", price: 0, done: false },
+      { cat: "Bumbu & Lainnya", name: "Minyak goreng 1 L", price: 0, done: false },
+      { cat: "Bumbu & Lainnya", name: "Kecap + saus sambal", price: 0, done: false }
     ].map(function (s) { s.id = uid(); return s; }),
     foods: [
       { id: uid(), name: "Nasi putih matang", kcal: 130, protein: 2.7 },
@@ -200,7 +200,7 @@ var REMINDERS = [
 ];
 
 /* ---------- State & penyimpanan ---------- */
-var LS_KEY = "lifeos2027.v1";
+var LS_KEY = "lifeos2027.v2"; /* kunci baru: data lama tidak dimuat, mulai dari 0 */
 var state = loadState();
 function loadState() {
   try {
@@ -290,8 +290,9 @@ function renderDashboard() {
   $("#dashSaldo").textContent = rp(saldoNow());
   $("#dashSurplus").textContent = rp(surplus()) + "/bln";
   var next = eta.filter(function (e) { return e.needCumulative > 0; })[0];
-  $("#dashNextTarget").textContent = next ? next.label : "Semua target tercapai 🎉";
-  $("#dashNextEta").textContent = next ? "ETA " + next.etaLabel : "🎉";
+  var anyTarget = eta.some(function (e) { return e.amount > 0; });
+  $("#dashNextTarget").textContent = next ? next.label : (anyTarget ? "Semua target tercapai 🎉" : "Menunggu data");
+  $("#dashNextEta").textContent = next ? "ETA " + next.etaLabel : (anyTarget ? "🎉" : "Isi nominal di Keuangan");
   $("#dashKcal").textContent = Math.round(tot.kcal);
   $("#dashProtein").textContent = Math.round(tot.protein);
   $("#dashWater").textContent = (state.day.waterMl / 1000).toFixed(state.day.waterMl % 1000 ? 2 : 0).replace(".", ",");
@@ -299,7 +300,7 @@ function renderDashboard() {
   $("#barProtein").style.width = Math.min(100, tot.protein / 115 * 100) + "%";
   $("#barWater").style.width = Math.min(100, state.day.waterMl / 3000 * 100) + "%";
   var wl = state.weightLog.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-  $("#dashWeight").textContent = wl.length ? String(wl[wl.length - 1].kg).replace(".", ",") + " kg" : "80+ kg";
+  $("#dashWeight").textContent = wl.length ? String(wl[wl.length - 1].kg).replace(".", ",") + " kg" : "0 kg";
   $("#dashEta").innerHTML = eta.map(etaCardHTML).join("");
   var done = 0;
   $("#missionList").innerHTML = state.missions.map(function (m, i) {
@@ -1030,9 +1031,9 @@ function initData() {
     this.value = "";
   };
   $("#resetBtn").onclick = function () {
-    if (!confirm("Reset semua data ke default? Transaksi, log makanan, berat, dan pengaturan akan hilang. Export dulu bila perlu.")) return;
+    if (!confirm("Reset semua data ke 0? Transaksi, log makanan, berat, dan semua nominal akan dikosongkan. Export dulu bila perlu.")) return;
     state = defaultState(); save(); renderAll();
-    toast("Sudah di-reset ↺", "Data kembali ke default (saldo Rp984.535, surplus Rp1.464.280/bln).", "🦕");
+    toast("Sudah di-reset ↺", "Semua data kembali ke 0. Isi nominalmu di tab Keuangan.", "🦕");
   };
 }
 
@@ -1064,6 +1065,32 @@ function initPWA() {
   $("#installBtn2").onclick = doInstall;
 }
 
+
+/* ---------- Splash screen 3D ---------- */
+function initSplash() {
+  var el = $("#splash");
+  if (!el) return;
+  var reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var done = false;
+  function dismiss() {
+    if (done) return; done = true;
+    el.classList.add("splash-out");
+    setTimeout(function () { if (el.parentNode) el.remove(); }, reduced ? 60 : 520);
+  }
+  el.addEventListener("pointerdown", dismiss);
+  if (!reduced) {
+    var scene = el.querySelector(".splash-scene");
+    el.addEventListener("pointermove", function (e) {
+      var x = e.clientX / window.innerWidth - 0.5;
+      var y = e.clientY / window.innerHeight - 0.5;
+      scene.style.transform = "rotateY(" + (x * 26) + "deg) rotateX(" + (-y * 22) + "deg)";
+      el.style.setProperty("--sx", (50 + x * 36) + "%");
+      el.style.setProperty("--sy", (42 + y * 30) + "%");
+    });
+  }
+  setTimeout(dismiss, reduced ? 350 : 1600);
+}
+
 /* ---------- Render semua & mulai ---------- */
 function renderAll() {
   renderDashboard();
@@ -1086,6 +1113,7 @@ function renderAll() {
   initData();
   initPWA();
   renderAll();
+  initSplash();
   /* Tilt 3D halus pada kartu (desktop, pointer presisi saja) */
   if (window.matchMedia && matchMedia("(hover:hover) and (pointer:fine)").matches) {
     document.addEventListener("mousemove", function (e) {

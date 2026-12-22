@@ -51,18 +51,20 @@ semua data pengguna tersimpan di `localStorage` browser masing-masing.
 
 ## Fitur
 
+- **Splash screen 3D modern** — orb berlapis dengan cincin orbit, chip kaca
+  melayang, parallax mengikuti sentuhan/pointer, indikator loading, ketuk
+  untuk lewati, menghormati `prefers-reduced-motion`.
 - **Dashboard** — profil ringkas, kalori/protein/air hari ini, Misi Hari Ini,
   kartu ETA target, akses cepat Pusat Pengingat, export/import/reset data.
-- **Keuangan** — saldo awal Rp984.535; pemasukan Gaji XL Rp3.175.387 +
-  Maxim Rp500.000; pengeluaran kost/makan/bensin/kuota/skincare/gym/lain-lain
-  → surplus default **Rp1.464.280/bulan**. Semua nominal inline-editable,
-  surplus & ETA terhitung ulang real-time. Quick Transaction +/− dengan
-  riwayat yang bisa dihapus.
-- **ETA waterfall berurutan** — HP Rp2.500.000 → Laptop UT Rp3.500.000 →
-  UKT UT Rp3.200.000 (semua editable). Kekurangan kumulatif dibagi surplus
-  dan dihitung mengalir dari tanggal hari ini (pemasukan harian seperti
-  Maxim membuat target bisa tercapai di tengah bulan). Dari posisi default
-  pada 22 Des 2026: **HP Januari 2027, Laptop April 2027, UKT Juni 2027**.
+- **Semua data mulai dari 0** — saldo, pemasukan, pengeluaran, budget target,
+  harga belanja, log transaksi/makanan/berat semuanya nol/kosong. Isi
+  nominalmu sendiri di tab Keuangan; resep, database nutrisi, panduan
+  latihan/skincare, dan jadwal pengingat tetap tersedia.
+- **Keuangan** — semua nominal inline-editable, surplus & ETA terhitung
+  ulang real-time. Quick Transaction +/− dengan riwayat yang bisa dihapus.
+- **ETA waterfall berurutan** — HP → Laptop UT → UKT UT (budget editable,
+  mulai dari 0). Kekurangan kumulatif dibagi surplus dan dihitung mengalir
+  dari tanggal hari ini. Saat data masih 0, statusnya "Menunggu data".
 - **Diet & AI Food Scan** — checklist belanja mingguan per kategori (harga
   editable, total & progress terbeli), 8 resep dengan filter
   sarapan/siang/malam/camilan, Timbang & Catat (nutrisi proporsional per
@@ -85,7 +87,7 @@ semua data pengguna tersimpan di `localStorage` browser masing-masing.
   toggle aktif/nonaktif tersimpan, hitung mundur pengingat berikutnya yang
   hidup, tombol aktifkan notifikasi browser + tes notifikasi, banner/toast
   dalam aplikasi saat jadwal tiba, dan tawaran install PWA.
-- **Export/Import JSON** seluruh data + reset ke default (dengan konfirmasi).
+- **Export/Import JSON** seluruh data + reset ke 0 (dengan konfirmasi).
 
 ## Batasan notifikasi (penting, jujur)
 
