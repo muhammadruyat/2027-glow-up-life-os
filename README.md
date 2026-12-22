@@ -104,3 +104,9 @@ notifikasinya lebih andal.
 - API key hanya dikirim ke Google (`generativelanguage.googleapis.com`)
   saat pengguna menekan tombol analisis foto.
 - Tidak ada analytics, tidak ada backend, tidak ada akun.
+
+## Deploy
+
+Live di https://2027-glow-up-life-os.pages.dev — Cloudflare Pages
+terhubung ke repo GitHub ini; push ke branch `main` otomatis deploy
+production (tanpa build command, output directory root).
