@@ -5,8 +5,8 @@
    Pengingat bekerja saat web terbuka / terpasang sebagai PWA. */
 "use strict";
 
-var CACHE = "lifeos2027-shell-v3";
-var SHELL = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon.svg"];
+var CACHE = "lifeos2027-shell-v4";
+var SHELL = ["./", "index.html", "style.css?v=4", "app.js?v=4", "manifest.webmanifest", "icon.svg"];
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
@@ -32,29 +32,20 @@ self.addEventListener("fetch", function (event) {
   /* Jangan campuri panggilan API eksternal (mis. Gemini). */
   if (url.origin !== self.location.origin) return;
 
-  if (req.mode === "navigate") {
-    /* Network-first untuk navigasi, fallback ke cache shell. */
-    event.respondWith(
-      fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(CACHE).then(function (cache) { cache.put("index.html", copy); });
-        return res;
-      }).catch(function () {
-        return caches.match("index.html").then(function (cached) {
-          return cached || caches.match("./");
-        });
-      })
-    );
-    return;
-  }
-
-  /* Aset shell lain: cache-first, lalu jaringan. */
+  /* Network-first untuk navigasi DAN aset shell (HTML/JS/CSS):
+     versi baru selalu diambil dari jaringan bila online, cache hanya
+     fallback offline. Ini mencegah index baru bertemu app.js lama
+     (penyebab splash stuck). */
   event.respondWith(
-    caches.match(req).then(function (cached) {
-      return cached || fetch(req).then(function (res) {
+    fetch(req).then(function (res) {
+      if (res && res.ok) {
         var copy = res.clone();
         caches.open(CACHE).then(function (cache) { cache.put(req, copy); });
-        return res;
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(req, { ignoreSearch: true }).then(function (cached) {
+        return cached || caches.match("index.html");
       });
     })
   );

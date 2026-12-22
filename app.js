@@ -816,6 +816,7 @@ function renderGym() {
   });
   ["pagi", "siang", "malam", "eksfo"].forEach(function (key) {
     var box = $("#skin" + key.charAt(0).toUpperCase() + key.slice(1));
+    if (!box) return;
     box.innerHTML = SKIN[key].map(function (item, i) {
       var id = key + ":" + i, on = !!state.day.skin[id];
       return '<label class="check ' + (on ? "done" : "") + '"><input type="checkbox" data-skin="' + id + '"' +
@@ -1041,7 +1042,7 @@ function initData() {
 var deferredInstall = null;
 function initPWA() {
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch(function () { /* tetap jalan tanpa SW */ });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(function () { /* tetap jalan tanpa SW */ });
   }
   window.addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault();
@@ -1075,7 +1076,7 @@ function initSplash() {
   function dismiss() {
     if (done) return; done = true;
     el.classList.add("splash-out");
-    setTimeout(function () { if (el.parentNode) el.remove(); }, reduced ? 60 : 520);
+    setTimeout(function () { if (el.parentNode) el.remove(); }, reduced ? 60 : 450);
   }
   el.addEventListener("pointerdown", dismiss);
   if (!reduced) {
@@ -1088,7 +1089,7 @@ function initSplash() {
       el.style.setProperty("--sy", (42 + y * 30) + "%");
     });
   }
-  setTimeout(dismiss, reduced ? 350 : 1600);
+  setTimeout(dismiss, reduced ? 350 : 1500);
 }
 
 /* ---------- Render semua & mulai ---------- */
@@ -1102,18 +1103,12 @@ function renderAll() {
   tickReminders();
 }
 (function init() {
+  initSplash(); /* splash dulu: error di bawah tidak boleh membuatnya stuck */
   var now = new Date();
   $("#todayLabel").textContent = DAYS_ID[now.getDay()] + ", " + now.getDate() + " " +
     MONTHS_ID[now.getMonth()] + " " + now.getFullYear();
-  initFinance();
-  initDiet();
-  initGym();
-  initGadget();
-  initReminders();
-  initData();
-  initPWA();
-  renderAll();
-  initSplash();
+  [initFinance, initDiet, initGym, initGadget, initReminders, initData, initPWA, renderAll]
+    .forEach(function (fn) { try { fn(); } catch (e) { if (window.console) console.error(e); } });
   /* Tilt 3D halus pada kartu (desktop, pointer presisi saja) */
   if (window.matchMedia && matchMedia("(hover:hover) and (pointer:fine)").matches) {
     document.addEventListener("mousemove", function (e) {

@@ -10,7 +10,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="splash" role="status" aria-label="Memuat 2027 Glow-Up dan Life OS">
@@ -35,6 +35,15 @@
     <div class="splash-skip">Ketuk untuk lewati</div>
   </div>
 </div>
+<script>
+/* Failsafe splash: independen dari app.js. Splash WAJIB hilang <=2 detik
+   walau app.js error/gagal muat. */
+(function(){var el=document.getElementById("splash");if(!el)return;var done=false;
+function hide(){if(done)return;done=true;el.classList.add("splash-out");
+setTimeout(function(){if(el.parentNode)el.remove();},450);}
+el.addEventListener("pointerdown",hide);
+setTimeout(hide,1500);})();
+</script>
 <div class="orb3" aria-hidden="true"></div>
 <div class="shell">
 
@@ -316,7 +325,7 @@
           <h3 class="mt">☀️ Siang (12.30)</h3><div id="skinSiang"></div>
           <h3 class="mt">🌙 Malam (21.00)</h3><div id="skinMalam"></div>
           <h3 class="mt">✨ Eksfoliasi — Rabu &amp; Minggu (21.00)</h3>
-          <p class="hint" id="exfoHint"></p><div id="skinExfo"></div>
+          <p class="hint" id="exfoHint"></p><div id="skinEksfo"></div>
           <div class="note mt">Jangan eksfoliasi tiap hari dan jangan campur eksfoliasi dengan retinol/benzoyl peroxide di malam yang sama. Sunscreen pagi + re-apply siang itu wajib — percuma skincare mahal kalau kena matahari terus pas ngojek Maxim. 🛵</div>
         </div>
       </div>
@@ -459,7 +468,7 @@
 
 <div id="toasts" aria-live="polite"></div>
 
-<script src="app.js" defer></script>
+<script src="app.js?v=4" defer></script>
 
 
 
