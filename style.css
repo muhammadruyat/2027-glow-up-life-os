@@ -235,3 +235,34 @@ canvas.chart{width:100%;max-width:100%;height:220px;display:block}
 @keyframes splashFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
 @media(prefers-reduced-motion:reduce){#splash{transition:none;animation:splashFailsafe .1s linear 1.2s forwards}.splash-bar i{animation:none;width:100%}}
 
+
+/* ---------- Kamera langsung AI Food Scan ---------- */
+.camera-panel{margin-top:14px;max-width:100%}
+.camera-panel[hidden]{display:none}
+.camera-stage{position:relative;width:100%;max-width:100%;aspect-ratio:3/4;max-height:62dvh;
+  border-radius:18px;overflow:hidden;background:#02050c;border:1px solid var(--line);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.04),0 16px 36px rgba(0,0,0,.5)}
+@media(min-width:700px){.camera-stage{aspect-ratio:4/3}}
+#cameraVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#02050c}
+.camera-guide{position:absolute;inset:7% 6%;border:2px dashed rgba(52,211,153,.9);border-radius:18px;
+  box-shadow:0 0 0 999px rgba(2,6,14,.28),inset 0 0 24px rgba(52,211,153,.12);pointer-events:none}
+.camera-guide::before,.camera-guide::after{content:"";position:absolute;width:30px;height:30px;border:4px solid #34d399}
+.camera-guide::before{left:-3px;top:-3px;border-right:none;border-bottom:none;border-radius:16px 0 0 0}
+.camera-guide::after{right:-3px;bottom:-3px;border-left:none;border-top:none;border-radius:0 0 16px 0}
+.camera-guide-label{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:max-content;max-width:92%;
+  text-align:center;font-size:.78rem;font-weight:700;line-height:1.35;color:#ecfdf5;
+  background:rgba(2,10,8,.72);border:1px solid rgba(52,211,153,.55);border-radius:999px;padding:6px 12px}
+.camera-live{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:8px;
+  font-size:.8rem;font-weight:800;color:#fff;background:rgba(2,6,14,.72);
+  border:1px solid rgba(251,113,133,.65);border-radius:999px;padding:6px 12px}
+.camera-live[hidden]{display:none}
+.camera-live-dot{width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:#fb7185;
+  box-shadow:0 0 12px #fb7185;animation:cameraPulse 1.2s ease-in-out infinite}
+@keyframes cameraPulse{0%,100%{opacity:1}50%{opacity:.35}}
+.camera-controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.camera-controls .btn{flex:1 1 30%;min-width:0;padding-left:8px;padding-right:8px}
+.camera-controls .camera-capture{flex:1.35 1 34%;min-height:64px;font-size:1.12rem;border-radius:18px}
+@media(max-width:420px){
+  .camera-controls .btn{flex-basis:46%}
+  .camera-controls .camera-capture{order:-1;flex-basis:100%}
+}

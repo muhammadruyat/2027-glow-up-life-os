@@ -69,8 +69,14 @@ semua data pengguna tersimpan di `localStorage` browser masing-masing.
   editable, total & progress terbeli), 8 resep dengan filter
   sarapan/siang/malam/camilan, Timbang & Catat (nutrisi proporsional per
   100 g, database bisa diedit), preset 1-klik berbasis gram, log makanan
-  sinkron ke dashboard. AI scan: foto (kamera belakang di HP) dikompres
-  maks 800px, lalu — bila Gemini API Key diisi — dikirim ke
+  sinkron ke dashboard. AI scan: tombol **Kamera Langsung** membuka
+  pratinjau kamera realtime di dalam aplikasi (`getUserMedia`, kamera
+  belakang di HP, panduan bingkai makanan + display SF-400, ganti
+  kamera depan/belakang, jepret langsung; kamera hanya menyala atas tap
+  pengguna dan mati saat jepret/tutup/pindah tab; butuh HTTPS/localhost
+  dan izin kamera — bila ditolak/tidak tersedia, fallback ke
+  "Pilih dari Galeri / Foto via Kamera Bawaan"). Foto dari kedua jalur
+  dikompres maks 800px, lalu — bila Gemini API Key diisi — dikirim ke
   `gemini-2.5-flash` untuk mengenali makanan & membaca gram timbangan
   SF-400; hasilnya bisa diedit sebelum dicatat. Tanpa key, jalur manual
   berfungsi penuh.

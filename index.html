@@ -10,7 +10,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div id="splash" role="status" aria-label="Memuat 2027 Glow-Up dan Life OS">
@@ -230,8 +230,25 @@ setTimeout(hide,1500);})();
           <p class="hint">Foto makanan + layar timbangan SF-400. AI mengenali makanan &amp; membaca gram, lalu mengisi nutrisi yang <b>bisa kamu edit</b> sebelum dicatat.</p>
           <div class="field"><label class="flabel" for="geminiKey">Gemini API Key (tersimpan lokal di perangkat ini)</label>
             <input type="password" id="geminiKey" placeholder="Tempel API key dari Google AI Studio" autocomplete="off"></div>
-          <div class="frow">
-            <div class="field"><label class="flabel" for="scanFile">Foto makanan / timbangan</label>
+          <button type="button" class="btn primary block" id="cameraOpenBtn">📷 Kamera Langsung</button>
+          <p class="hint mt">Pratinjau kamera realtime di dalam aplikasi — kamera hanya menyala saat kamu mengetuk tombol di atas, dan mati otomatis setelah jepret, ditutup, atau pindah tab.</p>
+          <div class="camera-panel" id="cameraPanel" hidden>
+            <div class="camera-stage">
+              <video id="cameraVideo" playsinline muted autoplay aria-label="Pratinjau kamera langsung"></video>
+              <div class="camera-guide" aria-hidden="true">
+                <span class="camera-guide-label">🍽️ Makanan + display timbangan SF-400 di dalam bingkai ini</span>
+              </div>
+              <div class="camera-live" id="cameraLive" hidden><span class="camera-live-dot" aria-hidden="true"></span>Kamera aktif</div>
+            </div>
+            <p class="hint mt" id="cameraStatus" role="status">Kamera belum menyala.</p>
+            <div class="camera-controls">
+              <button type="button" class="btn" id="cameraSwitchBtn">🔄 Ganti Kamera</button>
+              <button type="button" class="btn primary camera-capture" id="cameraCaptureBtn">📸 Jepret</button>
+              <button type="button" class="btn danger" id="cameraCloseBtn">✕ Tutup / Batal</button>
+            </div>
+          </div>
+          <div class="frow mt">
+            <div class="field"><label class="flabel" for="scanFile">Pilih dari Galeri / Foto via Kamera Bawaan</label>
               <input type="file" id="scanFile" accept="image/*" capture="environment"></div>
             <div class="field"><label class="flabel" for="scanGram">Gram manual (opsional)</label>
               <input type="number" id="scanGram" inputmode="numeric" min="0" step="1" placeholder="cth: 185"></div>
@@ -468,7 +485,7 @@ setTimeout(hide,1500);})();
 
 <div id="toasts" aria-live="polite"></div>
 
-<script src="app.js?v=4" defer></script>
+<script src="app.js?v=5" defer></script>
 
 
 

@@ -251,6 +251,7 @@ function toast(title, body, icon) {
 
 /* ---------- Navigasi ---------- */
 function go(view) {
+  if (view !== "diet") closeLiveCamera(); /* pindah tab = kamera mati */
   $$(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + view); });
   $$("[data-nav]").forEach(function (b) {
     if (b.classList.contains("nav") || b.parentNode.classList.contains("dock"))
@@ -607,7 +608,189 @@ function setScanStatus(msg, kind) {
   el.className = "note mt " + (kind || "blue");
   el.innerHTML = msg;
 }
+/* Satu jalur masuk foto untuk jepretan kamera langsung DAN upload file:
+   kompres maks 800px sudah dilakukan pemanggil, di sini foto masuk ke
+   scanImageBase64 + thumbnail + status yang sama persis. */
+function setScanPhoto(dataUrl) {
+  scanImageBase64 = dataUrl.split(",")[1];
+  var prev = $("#previewImg");
+  prev.src = dataUrl; prev.style.display = "block";
+  setScanStatus("Foto siap (dikompres maks 800px). " +
+    (state.geminiKey ? "Tekan <b>Analisis dengan AI</b>." :
+      "Belum ada API key — isi key untuk analisis AI, atau catat manual lewat Timbang &amp; Catat."), "green");
+}
+
+/* ---------- Kamera langsung realtime (getUserMedia) ----------
+   Kamera HANYA menyala atas tap tombol "Kamera Langsung" — tidak pernah
+   otomatis saat halaman/tab dibuka. Semua track dihentikan saat jepret,
+   tutup/batal, pindah tab, atau halaman disembunyikan/ditutup. */
+var cameraStream = null;
+var cameraFacing = "environment"; /* kamera belakang di HP */
+var cameraSession = 0;            /* token anti-bocor stream saat buka/tutup cepat */
+var cameraStarting = false;
+function setCameraStatus(msg) {
+  var el = $("#cameraStatus");
+  if (el) el.textContent = msg;
+}
+function stopCameraTracks() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(function (track) {
+      try { track.stop(); } catch (e) {}
+    });
+    cameraStream = null;
+  }
+  var video = $("#cameraVideo");
+  if (video) { try { video.pause(); } catch (e) {} video.srcObject = null; }
+  var live = $("#cameraLive");
+  if (live) live.hidden = true;
+}
+function closeLiveCamera() {
+  cameraSession++; /* batalkan permintaan getUserMedia yang masih pending */
+  cameraStarting = false;
+  stopCameraTracks();
+  var panel = $("#cameraPanel");
+  if (panel) panel.hidden = true;
+  setCameraStatus("Kamera mati.");
+}
+function cameraFallbackMessage(reason) {
+  return reason + "<br>Tidak masalah — pakai jalur cadangan di bawah: " +
+    "<b>Pilih dari Galeri / Foto via Kamera Bawaan</b>, hasilnya masuk ke analisis yang sama.";
+}
+function showCameraFallback(reason) {
+  closeLiveCamera();
+  setScanStatus(cameraFallbackMessage(reason), "");
+}
+function cameraErrorReason(err) {
+  var name = err && err.name;
+  if (name === "NotAllowedError" || name === "SecurityError")
+    return "🚫 <b>Izin kamera ditolak.</b> Izinkan kamera untuk situs ini di pengaturan browser " +
+      "(ikon gembok/kamera di bilah alamat → Izin situs → Kamera → Izinkan), lalu ketuk <b>Kamera Langsung</b> lagi.";
+  if (name === "NotFoundError" || name === "OverconstrainedError")
+    return "📷 <b>Kamera tidak ditemukan</b> di perangkat ini, atau kamera yang diminta tidak tersedia.";
+  if (name === "NotReadableError" || name === "AbortError")
+    return "📷 <b>Kamera sedang dipakai aplikasi lain</b> atau gagal dibuka. Tutup aplikasi kamera lain, lalu coba lagi.";
+  return "📷 <b>Kamera langsung gagal dibuka</b>" + (name ? " (" + esc(name) + ")" : "") + ". Coba lagi sebentar lagi.";
+}
+function openLiveCamera(facing, opts) {
+  opts = opts || {};
+  if (cameraStarting) return Promise.resolve(false);
+  if (window.isSecureContext === false) {
+    if (!opts.silent) showCameraFallback(
+      "🔒 <b>Kamera langsung butuh konteks aman (HTTPS atau localhost).</b> " +
+      "Halaman ini dibuka lewat koneksi yang tidak aman, jadi browser memblokir kamera realtime.");
+    return Promise.resolve(false);
+  }
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+    if (!opts.silent) showCameraFallback(
+      "📷 <b>Browser ini tidak mendukung kamera langsung</b> (getUserMedia tidak tersedia). " +
+      "Coba browser modern seperti Chrome, atau pakai jalur cadangan di bawah.");
+    return Promise.resolve(false);
+  }
+  var session = ++cameraSession;
+  cameraStarting = true;
+  cameraFacing = facing || "environment";
+  var panel = $("#cameraPanel"), video = $("#cameraVideo");
+  if (panel) panel.hidden = false;
+  var live = $("#cameraLive");
+  if (live) live.hidden = true;
+  setCameraStatus("Membuka kamera " + (cameraFacing === "user" ? "depan" : "belakang") +
+    "… izinkan akses kamera bila browser bertanya.");
+  ["#cameraCaptureBtn", "#cameraSwitchBtn"].forEach(function (sel) {
+    var b = $(sel); if (b) b.disabled = true;
+  });
+  return navigator.mediaDevices.getUserMedia({
+    video: {
+      facingMode: { ideal: cameraFacing },
+      width: { ideal: 1280 },
+      height: { ideal: 720 }
+    },
+    audio: false
+  }).then(function (stream) {
+    if (session !== cameraSession) {
+      /* Pengguna sudah menutup/pindah tab selagi izin diproses: matikan segera. */
+      stream.getTracks().forEach(function (track) { try { track.stop(); } catch (e) {} });
+      return false;
+    }
+    cameraStream = stream;
+    stream.getTracks().forEach(function (track) {
+      if (track.addEventListener) track.addEventListener("ended", function () {
+        if (cameraStream === stream) {
+          stopCameraTracks();
+          setCameraStatus("Kamera berhenti (diputus sistem/perangkat). Ketuk Kamera Langsung untuk membuka lagi.");
+        }
+      });
+    });
+    if (video) {
+      video.muted = true;
+      video.playsInline = true;
+      video.srcObject = stream;
+      var played = video.play && video.play();
+      if (played && played.catch) played.catch(function () { /* autoplay muted+playsInline; abaikan penolakan sesaat */ });
+    }
+    if (live) live.hidden = false;
+    setCameraStatus("Kamera " + (cameraFacing === "user" ? "depan" : "belakang") +
+      " aktif. Posisikan makanan + display SF-400 di dalam bingkai, lalu tekan Jepret.");
+    return true;
+  }).catch(function (err) {
+    if (session !== cameraSession) return false;
+    if (!opts.silent) showCameraFallback(cameraErrorReason(err));
+    return false;
+  }).finally(function () {
+    if (session === cameraSession) cameraStarting = false;
+    ["#cameraCaptureBtn", "#cameraSwitchBtn"].forEach(function (sel) {
+      var b = $(sel); if (b) b.disabled = false;
+    });
+  });
+}
+function switchLiveCamera() {
+  if (cameraStarting) return;
+  var previous = cameraFacing;
+  var next = previous === "environment" ? "user" : "environment";
+  stopCameraTracks();
+  openLiveCamera(next, { silent: true }).then(function (ok) {
+    if (ok) return;
+    /* Kamera tujuan tidak ada/gagal: kembali ke kamera sebelumnya. */
+    return openLiveCamera(previous, { silent: true }).then(function (restored) {
+      if (restored) {
+        setCameraStatus("Ganti kamera tidak didukung di perangkat ini — tetap memakai kamera " +
+          (previous === "user" ? "depan" : "belakang") + ".");
+      } else {
+        showCameraFallback("📷 <b>Ganti kamera gagal</b> dan kamera sebelumnya tidak bisa dibuka lagi.");
+      }
+    });
+  });
+}
+function captureLivePhoto() {
+  var video = $("#cameraVideo");
+  if (!cameraStream || !video || !video.videoWidth || !video.videoHeight) {
+    setCameraStatus("Kamera belum siap — tunggu pratinjau muncul, lalu tekan Jepret lagi.");
+    return;
+  }
+  var scale = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
+  var canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+  canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+  canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+  var dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+  closeLiveCamera(); /* jepret = semua track berhenti */
+  setScanPhoto(dataUrl);
+}
+function initLiveCamera() {
+  $("#cameraOpenBtn").onclick = function () { openLiveCamera("environment"); };
+  $("#cameraCloseBtn").onclick = function () {
+    closeLiveCamera();
+    setScanStatus("Kamera ditutup. Ketuk <b>Kamera Langsung</b> untuk membuka lagi, atau pakai " +
+      "<b>Pilih dari Galeri / Foto via Kamera Bawaan</b> di bawah.", "blue");
+  };
+  $("#cameraSwitchBtn").onclick = switchLiveCamera;
+  $("#cameraCaptureBtn").onclick = captureLivePhoto;
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) closeLiveCamera();
+  });
+  window.addEventListener("pagehide", closeLiveCamera);
+}
 function initDiet() {
+  initLiveCamera();
   $("#weighFood").onchange = renderWeigh;
   $("#weighGram").oninput = renderWeigh;
   $("#weighAdd").onclick = function () {
@@ -656,13 +839,8 @@ function initDiet() {
       canvas.height = Math.round(img.height * scale);
       canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
       var dataUrl = canvas.toDataURL("image/jpeg", 0.82);
-      scanImageBase64 = dataUrl.split(",")[1];
-      var prev = $("#previewImg");
-      prev.src = dataUrl; prev.style.display = "block";
       URL.revokeObjectURL(url);
-      setScanStatus("Foto siap (dikompres maks 800px). " +
-        (state.geminiKey ? "Tekan <b>Analisis dengan AI</b>." :
-          "Belum ada API key — isi key untuk analisis AI, atau catat manual lewat Timbang &amp; Catat."), "green");
+      setScanPhoto(dataUrl);
     };
     img.onerror = function () { setScanStatus("Foto tidak bisa dibaca. Coba foto lain ya.", ""); };
     img.src = url;
@@ -687,7 +865,7 @@ function runGeminiScan() {
     return;
   }
   if (!scanImageBase64) {
-    setScanStatus("Pilih/ambil foto makanan dulu ya (usahakan layar timbangan SF-400 ikut terlihat).", "");
+    setScanStatus("Ambil foto dulu ya — ketuk <b>Kamera Langsung</b> untuk pratinjau realtime, atau <b>Pilih dari Galeri / Foto via Kamera Bawaan</b> (usahakan layar timbangan SF-400 ikut terlihat).", "");
     return;
   }
   var gramManual = num($("#scanGram").value);
