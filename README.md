@@ -110,3 +110,4 @@ notifikasinya lebih andal.
 Live di https://2027-glow-up-life-os.pages.dev — Cloudflare Pages
 terhubung ke repo GitHub ini; push ke branch `main` otomatis deploy
 production (tanpa build command, output directory root).
+CI/CD GitHub → Cloudflare Pages aktif sejak 22 Desember 2026.
