@@ -1,0 +1,106 @@
+# 2027 Glow-Up & Life OS 🦕
+
+Aplikasi web mandiri (SPA satu file) untuk misi glow-up 2027: keuangan,
+diet & AI food scan, gym & skincare, target gadget, dan persiapan kuliah UT.
+Bahasa Indonesia, mobile-first, tema dark glassmorphism obsidian.
+
+© nadasaurus
+
+## Cara menjalankan lokal
+
+Tidak ada build step. Cukup sajikan folder ini dengan server statis apa pun:
+
+```bash
+# Python
+python3 -m http.server 8000
+# lalu buka http://localhost:8000
+```
+
+atau
+
+```bash
+npx serve .
+```
+
+Membuka `index.html` langsung lewat `file://` juga bisa untuk fitur utama,
+tetapi service worker/PWA dan notifikasi butuh `http://localhost` atau HTTPS.
+
+## Deploy ke Cloudflare Pages (via GitHub)
+
+1. Push folder ini ke repository GitHub (isi folder ini = root repo).
+2. Di Cloudflare Dashboard → **Workers & Pages → Create → Pages →
+   Connect to Git**, pilih repository tersebut.
+3. Pengaturan build:
+   - **Production branch:** `main`
+   - **Build command:** kosongkan / *none* (tidak ada build)
+   - **Build output directory:** `/` (root)
+4. Deploy. Setiap push ke `main` akan ter-deploy otomatis.
+
+Tidak perlu environment variable, database, atau secret apa pun —
+semua data pengguna tersimpan di `localStorage` browser masing-masing.
+
+## Struktur file
+
+| File | Isi |
+| --- | --- |
+| `index.html` + `style.css` + `app.js` | Aplikasi SPA (Chart.js via CDN opsional, ada fallback canvas) |
+| `manifest.webmanifest` | Manifest PWA |
+| `icon.svg` | Ikon aplikasi (SVG teks) |
+| `sw.js` | Service worker: cache shell, network-first untuk navigasi, klik notifikasi membuka/fokus aplikasi |
+| `.gitignore` | Abaikan file OS/editor & file cadangan export |
+
+## Fitur
+
+- **Dashboard** — profil ringkas, kalori/protein/air hari ini, Misi Hari Ini,
+  kartu ETA target, akses cepat Pusat Pengingat, export/import/reset data.
+- **Keuangan** — saldo awal Rp984.535; pemasukan Gaji XL Rp3.175.387 +
+  Maxim Rp500.000; pengeluaran kost/makan/bensin/kuota/skincare/gym/lain-lain
+  → surplus default **Rp1.464.280/bulan**. Semua nominal inline-editable,
+  surplus & ETA terhitung ulang real-time. Quick Transaction +/− dengan
+  riwayat yang bisa dihapus.
+- **ETA waterfall berurutan** — HP Rp2.500.000 → Laptop UT Rp3.500.000 →
+  UKT UT Rp3.200.000 (semua editable). Kekurangan kumulatif dibagi surplus
+  dan dihitung mengalir dari tanggal hari ini (pemasukan harian seperti
+  Maxim membuat target bisa tercapai di tengah bulan). Dari posisi default
+  pada 22 Des 2026: **HP Januari 2027, Laptop April 2027, UKT Juni 2027**.
+- **Diet & AI Food Scan** — checklist belanja mingguan per kategori (harga
+  editable, total & progress terbeli), 8 resep dengan filter
+  sarapan/siang/malam/camilan, Timbang & Catat (nutrisi proporsional per
+  100 g, database bisa diedit), preset 1-klik berbasis gram, log makanan
+  sinkron ke dashboard. AI scan: foto (kamera belakang di HP) dikompres
+  maks 800px, lalu — bila Gemini API Key diisi — dikirim ke
+  `gemini-2.5-flash` untuk mengenali makanan & membaca gram timbangan
+  SF-400; hasilnya bisa diedit sebelum dicatat. Tanpa key, jalur manual
+  berfungsi penuh.
+- **Gym & Skincare** — catatan berat mingguan + grafik (Chart.js bila CDN
+  termuat, fallback canvas sederhana), program 2 fase, checklist skincare
+  pagi/siang/malam/eksfoliasi Rabu & Minggu
+  (Cetaphil/Facetology/Azarine/Elformula).
+- **Target Gadget & Kuliah UT** — perbandingan HP bekas (Samsung A34 5G &
+  sekelas, tanpa harga pasar spesifik karena harga bekas berubah-ubah),
+  ThinkPad T480/T490 vs Acer Swift 3 Ryzen 5, checklist COD/cek unit,
+  budget editable yang sinkron dengan ETA.
+- **Pusat Pengingat Web** — 4 jadwal (skincare pagi 07.15, re-apply
+  sunscreen 12.30, rutinitas malam 21.00, eksfoliasi Rabu & Minggu 21.00),
+  toggle aktif/nonaktif tersimpan, hitung mundur pengingat berikutnya yang
+  hidup, tombol aktifkan notifikasi browser + tes notifikasi, banner/toast
+  dalam aplikasi saat jadwal tiba, dan tawaran install PWA.
+- **Export/Import JSON** seluruh data + reset ke default (dengan konfirmasi).
+
+## Batasan notifikasi (penting, jujur)
+
+Notifikasi browser bekerja saat web **terbuka** atau **terpasang sebagai
+PWA**. Web statis tanpa server tidak bisa menjanjikan notifikasi terjadwal
+saat aplikasi tertutup total — itu membutuhkan server push (Web Push +
+backend yang mengirim pesan pada waktunya). Karena itu **pengingat chat
+tetap menjadi cadangan utama**, dan Pusat Pengingat di web ini adalah
+penguatnya. Pasang aplikasi ke home screen (PWA) agar mudah dibuka dan
+notifikasinya lebih andal.
+
+## Privasi
+
+- Semua data (termasuk Gemini API Key bila diisi) tersimpan hanya di
+  `localStorage` perangkat pengguna.
+- API key hanya dikirim ke Google (`generativelanguage.googleapis.com`)
+  saat pengguna menekan tombol analisis foto.
+- Tidak ada analytics, tidak ada backend, tidak ada akun.

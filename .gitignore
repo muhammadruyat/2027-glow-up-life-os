@@ -1,0 +1,11 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Node (bila suatu saat ditambah tooling)
+node_modules/
+
+# Cadangan data pribadi hasil export — jangan ikut ter-commit
+life-os-2027-backup-*.json

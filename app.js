@@ -1,0 +1,1101 @@
+"use strict";
+/* ============================================================
+   2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
+   Data: localStorage kunci "lifeos2027.v1"
+   ============================================================ */
+
+/* ---------- Fungsi murni ETA waterfall (bisa diuji terpisah) ----------
+   Alokasi berurutan: saldo sekarang menutup target pertama dulu,
+   sisanya mengalir ke target berikutnya. Kekurangan kumulatif
+   dibagi surplus bulanan = lama (dalam bulan) sampai tercapai,
+   dihitung mengalir terus dari tanggal acuan (pemasukan harian
+   seperti Maxim membuat target bisa tercapai di tengah bulan).
+   Contoh default per 22 Des 2026:
+   HP  (2.500.000-984.535)/1.464.280 = 1,03 bln -> Jan 2027
+   Laptop kumulatif 5.015.465/1.464.280 = 3,42 bln -> Apr 2027
+   UKT kumulatif 8.215.465/1.464.280 = 5,61 bln -> Jun 2027        */
+function computeETA(saldo, surplus, targets, refDate) {
+  var MONTHS = ["Januari","Februari","Maret","April","Mei","Juni","Juli",
+                "Agustus","September","Oktober","November","Desember"];
+  var ref = refDate ? new Date(refDate) : new Date();
+  var cumulativeBefore = 0;
+  return targets.map(function (t) {
+    var allocated = Math.max(0, Math.min(t.amount, saldo - cumulativeBefore));
+    var needCumulative = (cumulativeBefore + t.amount) - saldo;
+    cumulativeBefore += t.amount;
+    var etaDate = null, etaLabel = "—", months = null;
+    if (needCumulative <= 0) {
+      etaDate = ref; months = 0; etaLabel = "Sudah tercapai 🎉";
+    } else if (surplus > 0) {
+      months = needCumulative / surplus;
+      etaDate = new Date(ref.getTime() + months * 30.4375 * 86400000);
+      etaLabel = MONTHS[etaDate.getMonth()] + " " + etaDate.getFullYear();
+    } else {
+      etaLabel = "Surplus ≤ 0";
+    }
+    return {
+      id: t.id, label: t.label, icon: t.icon || "🎯", amount: t.amount,
+      allocated: allocated,
+      pct: t.amount > 0 ? Math.min(100, allocated / t.amount * 100) : 100,
+      needCumulative: Math.max(0, needCumulative),
+      months: months, etaDate: etaDate, etaLabel: etaLabel
+    };
+  });
+}
+
+/* ---------- Util ---------- */
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+function rp(n) {
+  n = Math.round(Number(n) || 0);
+  return (n < 0 ? "-Rp" : "Rp") + Math.abs(n).toLocaleString("id-ID");
+}
+function num(v) { var n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : 0; }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function todayStr(d) {
+  d = d || new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+var MONTHS_ID = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+var DAYS_ID = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+
+/* ---------- Data default ---------- */
+function defaultState() {
+  return {
+    saldoAwal: 984535,
+    income: [
+      { id: uid(), label: "Gaji XL", amount: 3175387 },
+      { id: uid(), label: "Maxim", amount: 500000 }
+    ],
+    expense: [
+      { id: uid(), label: "Kost", amount: 650000 },
+      { id: uid(), label: "Makan", amount: 861107 },
+      { id: uid(), label: "Bensin", amount: 250000 },
+      { id: uid(), label: "Kuota", amount: 100000 },
+      { id: uid(), label: "Skincare", amount: 150000 },
+      { id: uid(), label: "Gym", amount: 150000 },
+      { id: uid(), label: "Lain-lain", amount: 50000 }
+    ],
+    targets: [
+      { id: "hp", label: "HP (Samsung A34 5G / sekelas)", icon: "📱", amount: 2500000 },
+      { id: "laptop", label: "Laptop UT (ThinkPad / Swift 3)", icon: "💻", amount: 3500000 },
+      { id: "ukt", label: "UKT UT (semester pertama)", icon: "🎓", amount: 3200000 }
+    ],
+    transactions: [],
+    day: { date: todayStr(), waterMl: 0, foodLog: [], missions: {}, skin: {} },
+    missions: [
+      "Skincare pagi + sunscreen sebelum keluar",
+      "Re-apply sunscreen 12.30",
+      "Protein ≥115 g & kalori ≤1750 kkal",
+      "Air minum 3 liter",
+      "Latihan gym / jalan kaki 30 menit",
+      "Rutinitas malam 21.00 + tidur cukup"
+    ],
+    shopping: [
+      { cat: "Protein", name: "Dada ayam 1 kg", price: 45000, done: false },
+      { cat: "Protein", name: "Telur 1 papan (30 butir)", price: 55000, done: false },
+      { cat: "Protein", name: "Tempe 4 papan", price: 20000, done: false },
+      { cat: "Protein", name: "Tahu 2 bungkus", price: 12000, done: false },
+      { cat: "Protein", name: "Ikan kembung / tongkol 500 g", price: 25000, done: false },
+      { cat: "Karbohidrat", name: "Beras 3 kg", price: 45000, done: false },
+      { cat: "Karbohidrat", name: "Oatmeal 500 g", price: 30000, done: false },
+      { cat: "Karbohidrat", name: "Kentang 1 kg", price: 18000, done: false },
+      { cat: "Sayur & Buah", name: "Bayam / kangkung 3 ikat", price: 9000, done: false },
+      { cat: "Sayur & Buah", name: "Wortel + buncis 500 g", price: 15000, done: false },
+      { cat: "Sayur & Buah", name: "Pisang 1 sisir", price: 20000, done: false },
+      { cat: "Sayur & Buah", name: "Timun + tomat", price: 12000, done: false },
+      { cat: "Bumbu & Lainnya", name: "Bawang merah + putih", price: 20000, done: false },
+      { cat: "Bumbu & Lainnya", name: "Cabai + bumbu dapur", price: 15000, done: false },
+      { cat: "Bumbu & Lainnya", name: "Minyak goreng 1 L", price: 20000, done: false },
+      { cat: "Bumbu & Lainnya", name: "Kecap + saus sambal", price: 15000, done: false }
+    ].map(function (s) { s.id = uid(); return s; }),
+    foods: [
+      { id: uid(), name: "Nasi putih matang", kcal: 130, protein: 2.7 },
+      { id: uid(), name: "Dada ayam matang", kcal: 165, protein: 31 },
+      { id: uid(), name: "Tempe", kcal: 193, protein: 19 },
+      { id: uid(), name: "Telur rebus", kcal: 155, protein: 13 },
+      { id: uid(), name: "Pisang", kcal: 89, protein: 1.1 },
+      { id: uid(), name: "Tahu", kcal: 76, protein: 8 },
+      { id: uid(), name: "Ikan kembung", kcal: 167, protein: 21 },
+      { id: uid(), name: "Oatmeal kering", kcal: 389, protein: 17 },
+      { id: uid(), name: "Kentang rebus", kcal: 87, protein: 1.9 },
+      { id: uid(), name: "Sayur tumis (campur)", kcal: 60, protein: 2 },
+      { id: uid(), name: "Susu UHT", kcal: 61, protein: 3.2 },
+      { id: uid(), name: "Ayam goreng (dengan kulit)", kcal: 246, protein: 27 }
+    ],
+    weightLog: [],
+    cod: {},
+    reminders: { pagi: true, siang: true, malam: true, eksfo: true },
+    lastFired: {},
+    geminiKey: ""
+  };
+}
+
+var RECIPES = [
+  { cat: "sarapan", icon: "🍳", name: "Telur Orak-Arik + Oatmeal Pisang", kcal: 420, protein: 24,
+    bahan: ["Telur 2 butir (±100 g)", "Oatmeal 40 g", "Pisang 100 g", "Susu UHT 150 ml"],
+    langkah: ["Seduh oatmeal dengan susu panas, masukkan irisan pisang.", "Orak-arik telur dengan sedikit minyak, bumbui garam & lada.", "Sajikan bersama — kenyang lama, protein lumayan."] },
+  { cat: "sarapan", icon: "🥪", name: "Roti Gandum Telur Rebus", kcal: 360, protein: 20,
+    bahan: ["Roti gandum 2 lembar (±70 g)", "Telur rebus 2 butir (±100 g)", "Timun & tomat 50 g"],
+    langkah: ["Rebus telur 9 menit, kupas, iris.", "Panggang roti sebentar, susun telur + sayur.", "Tambah saus sambal tipis bila suka."] },
+  { cat: "siang", icon: "🍗", name: "Nasi Ayam Panggang + Tumis Sayur", kcal: 620, protein: 48,
+    bahan: ["Nasi putih 180 g", "Dada ayam 150 g", "Sayur campur 120 g", "Bawang putih & kecap 1 sdm"],
+    langkah: ["Marinasi ayam dengan kecap, bawang putih, lada 15 menit.", "Panggang di teflon anti lengket sampai matang (±6 mnt/sisi).", "Tumis sayur cepat, sajikan di atas nasi."] },
+  { cat: "siang", icon: "🐟", name: "Nasi Ikan Kembung Sambal + Lalap", kcal: 590, protein: 42,
+    bahan: ["Nasi putih 180 g", "Ikan kembung 150 g", "Timun & kemangi 80 g", "Sambal tomat 2 sdm"],
+    langkah: ["Bumbui ikan garam + jeruk nipis, panggang/goreng air-fryer.", "Ulek sambal tomat segar.", "Sajikan dengan lalap — omega-3 bagus buat kulit."] },
+  { cat: "malam", icon: "🍲", name: "Sup Ayam Sayur (tanpa nasi / nasi sedikit)", kcal: 380, protein: 38,
+    bahan: ["Dada ayam 130 g", "Wortel & buncis 150 g", "Kentang 80 g", "Bawang putih, lada, seledri"],
+    langkah: ["Rebus ayam, buang busa, masukkan sayur & kentang.", "Bumbui garam-lada, masak sampai empuk.", "Makan hangat — ringan di perut sebelum tidur."] },
+  { cat: "malam", icon: "🧈", name: "Tempe Bakar Kecap + Nasi Kecil", kcal: 480, protein: 26,
+    bahan: ["Tempe 120 g", "Nasi putih 120 g", "Kecap 1 sdm + bawang putih", "Sayur rebus 100 g"],
+    langkah: ["Rendam tempe di kecap + bawang putih 10 menit.", "Bakar di teflon sampai kecokelatan.", "Sajikan dengan nasi kecil & sayur rebus."] },
+  { cat: "camilan", icon: "🍌", name: "Pisang + Susu Protein Sederhana", kcal: 240, protein: 10,
+    bahan: ["Pisang 120 g", "Susu UHT 250 ml"],
+    langkah: ["Makan langsung atau blender jadi smoothie.", "Cocok habis gym / di sela orderan."] },
+  { cat: "camilan", icon: "🥚", name: "Telur Rebus 2 Butir", kcal: 155, protein: 13,
+    bahan: ["Telur 2 butir (±100 g)", "Garam & lada secukupnya"],
+    langkah: ["Rebus 9 menit, rendam air dingin, kupas.", "Simpan di kulkas kost — camilan protein paling murah."] }
+];
+
+var SKIN = {
+  pagi: ["Cuci muka — Cetaphil Gentle Cleanser", "Moisturizer tipis (Azarine) bila kulit kering", "Sunscreen Facetology 2 ruas jari, ratakan"],
+  siang: ["Re-apply sunscreen Facetology (tepuk-tepuk, jangan digosok keras)"],
+  malam: ["Cuci muka — Cetaphil (angkat sunscreen & debu jalanan)", "Serum Azarine (sesuai kebutuhan kulit)", "Moisturizer Azarine untuk kunci kelembapan"],
+  eksfo: ["Eksfoliasi Elformula (malam ini saja, Rabu & Minggu)", "Lanjut moisturizer — skip serum aktif lain malam ini"]
+};
+
+var COD_ITEMS = [
+  "IMEI cocok dengan dus / garansi, bukan HP kreditan terkunci",
+  "Layar: tidak ada dead pixel, shadow, atau burn-in (cek latar putih & hitam)",
+  "Baterai: health wajar, tidak drop cepat saat dipakai 10 menit",
+  "Kamera depan-belakang fokus, tidak berembun/berjamur",
+  "Speaker, mic, getar, tombol power & volume normal",
+  "Wi-Fi, Bluetooth, GPS, sinyal SIM & data seluler jalan",
+  "Port cas tidak longgar, fast charging terdeteksi",
+  "Fingerprint / face unlock berfungsi, sudah di-reset & akun pemilik lama keluar",
+  "Bodi: tidak ada bekas jatuh parah / layar pernah ganti (cek kerapian lem)",
+  "Untuk laptop: keyboard semua tombol, engsel kokoh, SSD health, charger ori",
+  "COD di tempat ramai/terang, jangan transfer duluan ke orang tak dikenal"
+];
+
+var REMINDERS = [
+  { id: "pagi", icon: "🌅", name: "Skincare Pagi", time: "07:15", days: null,
+    desc: "Cetaphil → moisturizer → sunscreen Facetology sebelum berangkat.",
+    body: "Waktunya skincare pagi: cuci muka, moisturizer, sunscreen 2 ruas jari. 🌅" },
+  { id: "siang", icon: "☀️", name: "Re-apply Sunscreen", time: "12:30", days: null,
+    desc: "Tepuk-tepuk sunscreen lagi — matahari siang paling galak buat kulit.",
+    body: "Re-apply sunscreen sekarang biar glow-up tidak kalah sama matahari. ☀️" },
+  { id: "malam", icon: "🌙", name: "Rutinitas Malam", time: "21:00", days: null,
+    desc: "Cuci muka, serum, moisturizer. Lalu siap-siap tidur cukup.",
+    body: "Rutinitas malam: cuci muka, serum, moisturizer. Kulit pulih saat kamu tidur. 🌙" },
+  { id: "eksfo", icon: "✨", name: "Eksfoliasi (Rabu & Minggu)", time: "21:00", days: [0, 3],
+    desc: "Elformula malam ini saja. Skip serum aktif lain, kunci dengan moisturizer.",
+    body: "Malam eksfoliasi: Elformula lalu moisturizer. Jangan dobel serum aktif. ✨" }
+];
+
+/* ---------- State & penyimpanan ---------- */
+var LS_KEY = "lifeos2027.v1";
+var state = loadState();
+function loadState() {
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (!raw) return defaultState();
+    var s = JSON.parse(raw), d = defaultState();
+    for (var k in d) if (s[k] === undefined) s[k] = d[k];
+    return s;
+  } catch (e) { return defaultState(); }
+}
+function save() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+}
+function ensureToday() {
+  if (!state.day || state.day.date !== todayStr()) {
+    state.day = { date: todayStr(), waterMl: 0, foodLog: [], missions: {}, skin: {} };
+    save();
+  }
+}
+ensureToday();
+
+/* ---------- Hitungan turunan ---------- */
+function sumRows(rows) { return rows.reduce(function (a, r) { return a + (Number(r.amount) || 0); }, 0); }
+function surplus() { return sumRows(state.income) - sumRows(state.expense); }
+function saldoNow() {
+  return (Number(state.saldoAwal) || 0) +
+    state.transactions.reduce(function (a, t) { return a + (Number(t.amount) || 0); }, 0);
+}
+function etaNow() { return computeETA(saldoNow(), surplus(), state.targets, new Date()); }
+function dayTotals() {
+  return state.day.foodLog.reduce(function (a, f) {
+    a.kcal += Number(f.kcal) || 0; a.protein += Number(f.protein) || 0; return a;
+  }, { kcal: 0, protein: 0 });
+}
+;
+"use strict";
+/* ---------- Toast ---------- */
+function toast(title, body, icon) {
+  var box = $("#toasts"), el = document.createElement("div");
+  el.className = "toast";
+  el.innerHTML = '<div class="ic">' + (icon || "🔔") + '</div><div><b>' + esc(title) +
+    "</b><span class='small muted'>" + esc(body || "") + '</span></div>' +
+    '<button class="x" aria-label="Tutup">✕</button>';
+  el.querySelector(".x").onclick = function () { el.remove(); };
+  box.appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.remove(); }, 9000);
+}
+
+/* ---------- Navigasi ---------- */
+function go(view) {
+  $$(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + view); });
+  $$("[data-nav]").forEach(function (b) {
+    if (b.classList.contains("nav") || b.parentNode.classList.contains("dock"))
+      b.classList.toggle("on", b.getAttribute("data-nav") === view);
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (view === "gym") drawWeightChart();
+}
+document.addEventListener("click", function (e) {
+  var nav = e.target.closest("[data-nav]");
+  if (nav) { go(nav.getAttribute("data-nav")); return; }
+  var w = e.target.closest("[data-add-water]");
+  if (w) {
+    ensureToday();
+    state.day.waterMl = Math.min(6000, state.day.waterMl + Number(w.getAttribute("data-add-water")));
+    save(); renderDashboard();
+    toast("Air tercatat 💧", "Total hari ini " + (state.day.waterMl / 1000).toFixed(2).replace(".", ",") + " L dari 3 L.", "💧");
+  }
+});
+
+/* ---------- Komponen ETA ---------- */
+function etaCardHTML(e) {
+  return '<div class="rowline" style="align-items:flex-start"><div class="grow">' +
+    '<div class="name">' + e.icon + " " + esc(e.label) + "</div>" +
+    '<div class="bar"><i style="width:' + e.pct.toFixed(1) + '%"></i></div>' +
+    '<div class="meta">Terkumpul ' + rp(e.allocated) + " / " + rp(e.amount) +
+    " (" + e.pct.toFixed(0) + "%)" +
+    (e.needCumulative > 0 ? " · kurang " + rp(e.needCumulative) : "") + "</div></div>" +
+    '<div style="text-align:right"><span class="pill ' + (e.needCumulative <= 0 ? "green" : "") + '">' +
+    esc(e.etaLabel) + "</span></div></div>";
+}
+
+/* ---------- Dashboard ---------- */
+function renderDashboard() {
+  ensureToday();
+  var eta = etaNow(), tot = dayTotals();
+  $("#dashSaldo").textContent = rp(saldoNow());
+  $("#dashSurplus").textContent = rp(surplus()) + "/bln";
+  var next = eta.filter(function (e) { return e.needCumulative > 0; })[0];
+  $("#dashNextTarget").textContent = next ? next.label : "Semua target tercapai 🎉";
+  $("#dashNextEta").textContent = next ? "ETA " + next.etaLabel : "🎉";
+  $("#dashKcal").textContent = Math.round(tot.kcal);
+  $("#dashProtein").textContent = Math.round(tot.protein);
+  $("#dashWater").textContent = (state.day.waterMl / 1000).toFixed(state.day.waterMl % 1000 ? 2 : 0).replace(".", ",");
+  $("#barKcal").style.width = Math.min(100, tot.kcal / 1750 * 100) + "%";
+  $("#barProtein").style.width = Math.min(100, tot.protein / 115 * 100) + "%";
+  $("#barWater").style.width = Math.min(100, state.day.waterMl / 3000 * 100) + "%";
+  var wl = state.weightLog.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  $("#dashWeight").textContent = wl.length ? String(wl[wl.length - 1].kg).replace(".", ",") + " kg" : "80+ kg";
+  $("#dashEta").innerHTML = eta.map(etaCardHTML).join("");
+  var done = 0;
+  $("#missionList").innerHTML = state.missions.map(function (m, i) {
+    var on = !!state.day.missions[i]; if (on) done++;
+    return '<label class="check ' + (on ? "done" : "") + '"><input type="checkbox" data-mission="' + i + '"' +
+      (on ? " checked" : "") + '><span class="grow name">' + esc(m) + "</span></label>";
+  }).join("");
+  $("#missionCount").textContent = done + "/" + state.missions.length;
+  $$("[data-mission]").forEach(function (cb) {
+    cb.onchange = function () {
+      state.day.missions[cb.getAttribute("data-mission")] = cb.checked;
+      save(); renderDashboard();
+    };
+  });
+  $("#dashNotifStatus").textContent = notifStatusText();
+}
+
+/* ---------- Keuangan ---------- */
+var qtType = 1;
+function moneyRowHTML(kind, r) {
+  return '<div class="rowline"><div class="grow"><input type="text" value="' + esc(r.label) +
+    '" data-row-label="' + kind + ":" + r.id + '" aria-label="Nama" style="min-height:48px"></div>' +
+    '<div style="width:148px;flex:0 0 148px"><div class="money-wrap"><span>Rp</span>' +
+    '<input type="number" inputmode="numeric" min="0" step="1000" value="' + (Number(r.amount) || 0) +
+    '" data-row-amount="' + kind + ":" + r.id + '" aria-label="Nominal"></div></div>' +
+    '<button class="delbtn" data-row-del="' + kind + ":" + r.id + '" aria-label="Hapus baris">🗑</button></div>';
+}
+function renderFinance() {
+  $("#saldoAwal").value = Number(state.saldoAwal) || 0;
+  $("#finSaldo").textContent = rp(saldoNow());
+  var s = surplus();
+  var fs = $("#finSurplus");
+  fs.textContent = rp(s); fs.className = "v " + (s >= 0 ? "pos" : "neg");
+  $("#finIncome").textContent = rp(sumRows(state.income));
+  $("#finExpense").textContent = rp(sumRows(state.expense));
+  $("#finWarn").hidden = s > 0;
+  $("#incomeList").innerHTML = state.income.map(function (r) { return moneyRowHTML("income", r); }).join("");
+  $("#expenseList").innerHTML = state.expense.map(function (r) { return moneyRowHTML("expense", r); }).join("");
+  bindMoneyRows();
+  var eta = etaNow();
+  $("#targetList").innerHTML = state.targets.map(function (t, i) {
+    return '<div class="rowline" style="align-items:flex-start"><div class="grow">' +
+      '<div class="name">' + t.icon + " " + esc(t.label) + "</div>" +
+      '<div class="bar"><i style="width:' + eta[i].pct.toFixed(1) + '%"></i></div>' +
+      '<div class="meta">Terkumpul ' + rp(eta[i].allocated) + " (" + eta[i].pct.toFixed(0) +
+      "%) · ETA <b>" + esc(eta[i].etaLabel) + "</b></div></div>" +
+      '<div style="width:158px;flex:0 0 158px"><div class="money-wrap"><span>Rp</span>' +
+      '<input type="number" inputmode="numeric" min="0" step="50000" value="' + t.amount +
+      '" data-target-amount="' + t.id + '" aria-label="Budget target"></div></div></div>';
+  }).join("");
+  bindTargetInputs();
+  renderTx();
+}
+function bindMoneyRows() {
+  $$("[data-row-label]").forEach(function (inp) {
+    inp.onchange = function () {
+      var p = inp.getAttribute("data-row-label").split(":");
+      var row = state[p[0]].filter(function (r) { return r.id === p[1]; })[0];
+      if (row) { row.label = inp.value.trim() || row.label; save(); }
+    };
+  });
+  $$("[data-row-amount]").forEach(function (inp) {
+    inp.onchange = function () {
+      var p = inp.getAttribute("data-row-amount").split(":");
+      var row = state[p[0]].filter(function (r) { return r.id === p[1]; })[0];
+      if (row) { row.amount = Math.max(0, num(inp.value)); save(); renderAll(); }
+    };
+  });
+  $$("[data-row-del]").forEach(function (btn) {
+    btn.onclick = function () {
+      var p = btn.getAttribute("data-row-del").split(":");
+      state[p[0]] = state[p[0]].filter(function (r) { return r.id !== p[1]; });
+      save(); renderAll();
+    };
+  });
+}
+function bindTargetInputs() {
+  $$("[data-target-amount]").forEach(function (inp) {
+    inp.onchange = function () {
+      var t = state.targets.filter(function (x) { return x.id === inp.getAttribute("data-target-amount"); })[0];
+      if (t) { t.amount = Math.max(0, num(inp.value)); save(); renderAll(); }
+    };
+  });
+}
+function renderTx() {
+  var box = $("#txList");
+  if (!state.transactions.length) { box.innerHTML = '<p class="muted small">Belum ada transaksi.</p>'; return; }
+  box.innerHTML = state.transactions.slice().reverse().map(function (t) {
+    var d = new Date(t.at);
+    return '<div class="rowline"><div class="grow"><div class="name">' + esc(t.note || "Transaksi") + "</div>" +
+      '<div class="meta">' + d.getDate() + " " + MONTHS_ID[d.getMonth()] + " " + d.getFullYear() + "</div></div>" +
+      '<div class="amt ' + (t.amount >= 0 ? "pos" : "neg") + '">' + (t.amount >= 0 ? "+" : "") + rp(t.amount) + "</div>" +
+      '<button class="delbtn" data-tx-del="' + t.id + '" aria-label="Hapus transaksi">🗑</button></div>';
+  }).join("");
+  $$("[data-tx-del]").forEach(function (btn) {
+    btn.onclick = function () {
+      state.transactions = state.transactions.filter(function (t) { return t.id !== btn.getAttribute("data-tx-del"); });
+      save(); renderAll();
+    };
+  });
+}
+function initFinance() {
+  $("#saldoAwal").onchange = function () {
+    state.saldoAwal = Math.max(0, num(this.value)); save(); renderAll();
+  };
+  $("#qtIn").onclick = function () { qtType = 1; this.classList.add("on"); $("#qtOut").classList.remove("on"); };
+  $("#qtOut").onclick = function () { qtType = -1; this.classList.add("on"); $("#qtIn").classList.remove("on"); };
+  $("#qtAdd").onclick = function () {
+    var amt = num($("#qtAmount").value);
+    if (amt <= 0) { toast("Nominal kosong", "Isi nominal transaksi dulu ya.", "⚠️"); return; }
+    state.transactions.push({
+      id: uid(), amount: qtType * amt,
+      note: $("#qtNote").value.trim() || (qtType > 0 ? "Pemasukan" : "Pengeluaran"),
+      at: new Date().toISOString()
+    });
+    $("#qtAmount").value = ""; $("#qtNote").value = "";
+    save(); renderAll();
+    toast("Transaksi tercatat", "Saldo sekarang " + rp(saldoNow()) + ". ETA target ikut diperbarui.", qtType > 0 ? "📥" : "📤");
+  };
+  $$("[data-add-row]").forEach(function (btn) {
+    btn.onclick = function () {
+      var kind = btn.getAttribute("data-add-row");
+      state[kind].push({ id: uid(), label: kind === "income" ? "Pemasukan baru" : "Pengeluaran baru", amount: 0 });
+      save(); renderAll();
+    };
+  });
+}
+;
+"use strict";
+/* ---------- Diet ---------- */
+function addFood(name, gram, kcal, protein) {
+  ensureToday();
+  state.day.foodLog.push({
+    id: uid(), name: name, gram: Math.round(num(gram)),
+    kcal: Math.round(num(kcal)), protein: Math.round(num(protein) * 10) / 10,
+    at: new Date().toISOString()
+  });
+  save(); renderAll();
+  var tot = dayTotals();
+  toast("Tercatat 🍽️", name + " — total hari ini " + Math.round(tot.kcal) + " kkal, " +
+    Math.round(tot.protein) + " g protein.", "🥗");
+}
+function weighCalc() {
+  var f = state.foods.filter(function (x) { return x.id === $("#weighFood").value; })[0];
+  var g = num($("#weighGram").value);
+  if (!f) return null;
+  return { food: f, gram: g, kcal: f.kcal * g / 100, protein: f.protein * g / 100 };
+}
+function renderWeigh() {
+  var sel = $("#weighFood"), cur = sel.value;
+  sel.innerHTML = state.foods.map(function (f) {
+    return '<option value="' + f.id + '">' + esc(f.name) + "</option>";
+  }).join("");
+  if (cur && state.foods.some(function (f) { return f.id === cur; })) sel.value = cur;
+  var c = weighCalc();
+  $("#weighResult").innerHTML = c
+    ? "<b>" + esc(c.food.name) + " " + c.gram + " g</b> ≈ <b>" + Math.round(c.kcal) +
+      " kkal</b> · protein <b>" + (Math.round(c.protein * 10) / 10) + " g</b>"
+    : "Pilih makanan dulu.";
+}
+var PRESETS = [
+  { label: "🍚 Nasi 150 g", find: "Nasi", gram: 150 },
+  { label: "🍗 Dada ayam 120 g", find: "Dada ayam", gram: 120 },
+  { label: "🥚 Telur 2 butir (100 g)", find: "Telur", gram: 100 },
+  { label: "🍌 Pisang 100 g", find: "Pisang", gram: 100 },
+  { label: "🧈 Tempe 80 g", find: "Tempe", gram: 80 },
+  { label: "🥦 Sayur tumis 100 g", find: "Sayur", gram: 100 }
+];
+function renderDiet() {
+  ensureToday();
+  renderWeigh();
+  $("#presetChips").innerHTML = PRESETS.map(function (p, i) {
+    return '<button class="chip" data-preset="' + i + '">' + p.label + "</button>";
+  }).join("");
+  $$("[data-preset]").forEach(function (btn) {
+    btn.onclick = function () {
+      var p = PRESETS[Number(btn.getAttribute("data-preset"))];
+      var f = state.foods.filter(function (x) { return x.name.indexOf(p.find) === 0; })[0] ||
+              state.foods.filter(function (x) { return x.name.indexOf(p.find) >= 0; })[0];
+      if (!f) { toast("Makanan tidak ada di database", "Tambahkan dulu di Database Nutrisi.", "⚠️"); return; }
+      addFood(f.name, p.gram, f.kcal * p.gram / 100, f.protein * p.gram / 100);
+    };
+  });
+  var tot = dayTotals();
+  $("#foodLogTotal").textContent = Math.round(tot.kcal) + " kkal · " + Math.round(tot.protein) + " g protein";
+  var log = $("#foodLog");
+  if (!state.day.foodLog.length) {
+    log.innerHTML = '<p class="muted small">Belum ada makanan tercatat hari ini.</p>';
+  } else {
+    log.innerHTML = state.day.foodLog.slice().reverse().map(function (f) {
+      return '<div class="rowline"><div class="grow"><div class="name">' + esc(f.name) +
+        (f.gram ? ' <span class="muted small">(' + f.gram + " g)</span>" : "") + "</div>" +
+        '<div class="meta">' + Math.round(f.kcal) + " kkal · protein " + f.protein + " g</div></div>" +
+        '<button class="delbtn" data-food-del="' + f.id + '" aria-label="Hapus catatan makanan">🗑</button></div>';
+    }).join("");
+    $$("[data-food-del]").forEach(function (btn) {
+      btn.onclick = function () {
+        state.day.foodLog = state.day.foodLog.filter(function (f) { return f.id !== btn.getAttribute("data-food-del"); });
+        save(); renderAll();
+      };
+    });
+  }
+  renderRecipes(recipeFilter);
+  renderShopping();
+  renderFoodDb();
+  var key = $("#geminiKey");
+  if (document.activeElement !== key) key.value = state.geminiKey || "";
+}
+var recipeFilter = "semua";
+function renderRecipes(filter) {
+  var list = RECIPES.filter(function (r) { return filter === "semua" || r.cat === filter; });
+  $("#recipeGrid").innerHTML = list.map(function (r) {
+    var idx = RECIPES.indexOf(r);
+    return '<div class="card" style="background:rgba(4,8,16,.4)"><h3>' + r.icon + " " + esc(r.name) + "</h3>" +
+      '<span class="pill amber">' + r.kcal + ' kkal</span> <span class="pill green">protein ' + r.protein + ' g</span>' +
+      '<p class="hint mt" style="margin-bottom:4px"><b>Bahan:</b> ' + r.bahan.map(esc).join(" · ") + "</p>" +
+      '<ul class="tight">' + r.langkah.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul>" +
+      '<button class="btn green block" data-recipe-add="' + idx + '">🍽️ Catat ke Hari Ini</button></div>';
+  }).join("");
+  $$("[data-recipe-add]").forEach(function (btn) {
+    btn.onclick = function () {
+      var r = RECIPES[Number(btn.getAttribute("data-recipe-add"))];
+      addFood(r.name, 0, r.kcal, r.protein);
+    };
+  });
+}
+function renderShopping() {
+  var cats = [];
+  state.shopping.forEach(function (s) { if (cats.indexOf(s.cat) < 0) cats.push(s.cat); });
+  $("#shopList").innerHTML = cats.map(function (cat) {
+    return '<h3 class="mt">' + esc(cat) + "</h3>" + state.shopping
+      .filter(function (s) { return s.cat === cat; })
+      .map(function (s) {
+        return '<div class="rowline"><label class="check ' + (s.done ? "done" : "") +
+          '" style="flex:1;padding:0"><input type="checkbox" data-shop-check="' + s.id + '"' +
+          (s.done ? " checked" : "") + '><span class="grow name">' + esc(s.name) + "</span></label>" +
+          '<div style="width:132px;flex:0 0 132px"><div class="money-wrap"><span>Rp</span>' +
+          '<input type="number" inputmode="numeric" min="0" step="1000" value="' + (Number(s.price) || 0) +
+          '" data-shop-price="' + s.id + '" aria-label="Harga"></div></div>' +
+          '<button class="delbtn" data-shop-del="' + s.id + '" aria-label="Hapus item">🗑</button></div>';
+      }).join("");
+  }).join("");
+  var total = state.shopping.reduce(function (a, s) { return a + (Number(s.price) || 0); }, 0);
+  var boughtItems = state.shopping.filter(function (s) { return s.done; });
+  var bought = boughtItems.reduce(function (a, s) { return a + (Number(s.price) || 0); }, 0);
+  $("#shopTotal").textContent = rp(total);
+  $("#shopBought").textContent = rp(bought);
+  $("#shopProgress").textContent = boughtItems.length + "/" + state.shopping.length;
+  $("#shopBar").style.width = (state.shopping.length ? boughtItems.length / state.shopping.length * 100 : 0) + "%";
+  $$("[data-shop-check]").forEach(function (cb) {
+    cb.onchange = function () {
+      var s = state.shopping.filter(function (x) { return x.id === cb.getAttribute("data-shop-check"); })[0];
+      if (s) { s.done = cb.checked; save(); renderShopping(); }
+    };
+  });
+  $$("[data-shop-price]").forEach(function (inp) {
+    inp.onchange = function () {
+      var s = state.shopping.filter(function (x) { return x.id === inp.getAttribute("data-shop-price"); })[0];
+      if (s) { s.price = Math.max(0, num(inp.value)); save(); renderShopping(); }
+    };
+  });
+  $$("[data-shop-del]").forEach(function (btn) {
+    btn.onclick = function () {
+      state.shopping = state.shopping.filter(function (x) { return x.id !== btn.getAttribute("data-shop-del"); });
+      save(); renderShopping();
+    };
+  });
+}
+function renderFoodDb() {
+  $("#foodDbList").innerHTML =
+    '<div class="rowline muted small"><div class="grow">Makanan</div><div style="width:86px;text-align:center">kkal/100g</div><div style="width:86px;text-align:center">protein/100g</div><div style="width:48px"></div></div>' +
+    state.foods.map(function (f) {
+      return '<div class="rowline"><div class="grow"><input type="text" value="' + esc(f.name) +
+        '" data-food-name="' + f.id + '" aria-label="Nama makanan"></div>' +
+        '<div style="width:86px;flex:0 0 86px"><input type="number" inputmode="numeric" min="0" step="1" value="' +
+        f.kcal + '" data-food-kcal="' + f.id + '" aria-label="Kalori per 100 gram"></div>' +
+        '<div style="width:86px;flex:0 0 86px"><input type="number" inputmode="decimal" min="0" step="0.1" value="' +
+        f.protein + '" data-food-protein="' + f.id + '" aria-label="Protein per 100 gram"></div>' +
+        '<button class="delbtn" data-fooddb-del="' + f.id + '" aria-label="Hapus makanan">🗑</button></div>';
+    }).join("");
+  function bind(attr, field, isNum) {
+    $$("[" + attr + "]").forEach(function (inp) {
+      inp.onchange = function () {
+        var f = state.foods.filter(function (x) { return x.id === inp.getAttribute(attr); })[0];
+        if (f) { f[field] = isNum ? Math.max(0, num(inp.value)) : (inp.value.trim() || f[field]); save(); renderWeigh(); }
+      };
+    });
+  }
+  bind("data-food-name", "name", false);
+  bind("data-food-kcal", "kcal", true);
+  bind("data-food-protein", "protein", true);
+  $$("[data-fooddb-del]").forEach(function (btn) {
+    btn.onclick = function () {
+      state.foods = state.foods.filter(function (x) { return x.id !== btn.getAttribute("data-fooddb-del"); });
+      save(); renderDiet();
+    };
+  });
+}
+
+/* ---------- AI Food Scan (Gemini) ---------- */
+var scanImageBase64 = null;
+function setScanStatus(msg, kind) {
+  var el = $("#scanStatus");
+  el.className = "note mt " + (kind || "blue");
+  el.innerHTML = msg;
+}
+function initDiet() {
+  $("#weighFood").onchange = renderWeigh;
+  $("#weighGram").oninput = renderWeigh;
+  $("#weighAdd").onclick = function () {
+    var c = weighCalc();
+    if (!c || c.gram <= 0) { toast("Gram belum diisi", "Isi berat makanan dalam gram dulu.", "⚠️"); return; }
+    addFood(c.food.name, c.gram, c.kcal, c.protein);
+  };
+  $$("#recipeFilter .chip").forEach(function (chip) {
+    chip.onclick = function () {
+      recipeFilter = chip.getAttribute("data-rf");
+      $$("#recipeFilter .chip").forEach(function (c) { c.classList.toggle("on", c === chip); });
+      renderRecipes(recipeFilter);
+    };
+  });
+  $("#shopAdd").onclick = function () {
+    var name = prompt("Nama item belanja baru:");
+    if (!name) return;
+    var cat = prompt("Kategori (Protein / Karbohidrat / Sayur & Buah / Bumbu & Lainnya):", "Protein") || "Lainnya";
+    state.shopping.push({ id: uid(), cat: cat, name: name, price: 0, done: false });
+    save(); renderShopping();
+  };
+  $("#shopReset").onclick = function () {
+    state.shopping.forEach(function (s) { s.done = false; });
+    save(); renderShopping();
+  };
+  $("#foodDbAdd").onclick = function () {
+    var name = prompt("Nama makanan baru:");
+    if (!name) return;
+    state.foods.push({ id: uid(), name: name, kcal: 100, protein: 5 });
+    save(); renderDiet();
+    toast("Ditambahkan", "Atur kalori & protein per 100 g-nya di database.", "📚");
+  };
+  $("#geminiKey").onchange = function () {
+    state.geminiKey = this.value.trim(); save();
+    toast(state.geminiKey ? "API key tersimpan 🔐" : "API key dihapus",
+      state.geminiKey ? "Tersimpan lokal di perangkat ini saja." : "Jalur manual tetap berfungsi penuh.", "🔐");
+  };
+  $("#scanFile").onchange = function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () {
+      var scale = Math.min(1, 800 / Math.max(img.width, img.height));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      var dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      scanImageBase64 = dataUrl.split(",")[1];
+      var prev = $("#previewImg");
+      prev.src = dataUrl; prev.style.display = "block";
+      URL.revokeObjectURL(url);
+      setScanStatus("Foto siap (dikompres maks 800px). " +
+        (state.geminiKey ? "Tekan <b>Analisis dengan AI</b>." :
+          "Belum ada API key — isi key untuk analisis AI, atau catat manual lewat Timbang &amp; Catat."), "green");
+    };
+    img.onerror = function () { setScanStatus("Foto tidak bisa dibaca. Coba foto lain ya.", ""); };
+    img.src = url;
+  };
+  $("#scanBtn").onclick = runGeminiScan;
+  $("#scanAdd").onclick = function () {
+    var name = $("#scanName").value.trim();
+    var kcal = num($("#scanKcal").value), protein = num($("#scanProtein").value);
+    if (!name || kcal <= 0) {
+      toast("Hasil belum lengkap", "Isi nama makanan & kalori (boleh manual) sebelum dicatat.", "⚠️");
+      return;
+    }
+    addFood(name, num($("#scanGramOut").value), kcal, protein);
+  };
+}
+function runGeminiScan() {
+  var key = (state.geminiKey || "").trim();
+  if (!key) {
+    setScanStatus("<b>Belum ada Gemini API Key.</b> Tempel key dari Google AI Studio di kolom atas untuk analisis AI. " +
+      "Tanpa key pun kamu tetap bisa mencatat penuh lewat <b>Timbang &amp; Catat</b> atau isi hasil manual di bawah.", "");
+    toast("API key belum diisi", "Jalur manual tetap berfungsi penuh.", "🔑");
+    return;
+  }
+  if (!scanImageBase64) {
+    setScanStatus("Pilih/ambil foto makanan dulu ya (usahakan layar timbangan SF-400 ikut terlihat).", "");
+    return;
+  }
+  var gramManual = num($("#scanGram").value);
+  setScanStatus("🤖 AI sedang menganalisis foto… tunggu sebentar.", "blue");
+  $("#scanBtn").disabled = true;
+  var promptText =
+    "Kamu ahli gizi. Lihat foto makanan ini. Jika ada layar timbangan digital (mis. SF-400) yang terbaca, " +
+    "baca angka gramnya. " + (gramManual > 0 ? "Pengguna menimbang manual: " + gramManual + " gram, pakai angka ini. " : "") +
+    "Kenali makanan/minumannya dan perkirakan nutrisi total untuk porsi pada foto. " +
+    "Balas HANYA JSON valid tanpa markdown, format: " +
+    '{"nama_makanan":"...","gram_terbaca":0,"kalori":0,"protein":0,"catatan":"..."} ' +
+    "gram_terbaca = angka gram dari timbangan bila terbaca, selain itu estimasi berat porsi. " +
+    "kalori dalam kkal, protein dalam gram, keduanya angka (bukan string). Bahasa Indonesia.";
+  fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(key), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [
+        { text: promptText },
+        { inline_data: { mime_type: "image/jpeg", data: scanImageBase64 } }
+      ] }],
+      generationConfig: { temperature: 0.2, responseMimeType: "application/json" }
+    })
+  }).then(function (res) {
+    if (!res.ok) {
+      return res.text().then(function (t) {
+        throw new Error("API menjawab " + res.status + (res.status === 400 || res.status === 403
+          ? " — kemungkinan API key salah/belum aktif." : res.status === 429
+          ? " — kuota gratis sedang habis, coba lagi nanti." : "."));
+      });
+    }
+    return res.json();
+  }).then(function (data) {
+    var text = "";
+    try { text = data.candidates[0].content.parts.map(function (p) { return p.text || ""; }).join(""); } catch (e) {}
+    var json = JSON.parse(text.replace(/```json|```/g, "").trim());
+    $("#scanName").value = json.nama_makanan || "";
+    $("#scanGramOut").value = gramManual > 0 ? gramManual : (json.gram_terbaca || "");
+    $("#scanKcal").value = json.kalori || "";
+    $("#scanProtein").value = json.protein || "";
+    setScanStatus("✅ AI mengenali: <b>" + esc(json.nama_makanan || "makanan") + "</b>" +
+      (json.catatan ? " — " + esc(json.catatan) : "") +
+      "<br>Periksa &amp; edit angkanya bila perlu, lalu tekan <b>Catat Hasil Ini</b>.", "green");
+  }).catch(function (err) {
+    setScanStatus("😅 Analisis AI gagal: " + esc(err.message || "koneksi bermasalah") +
+      "<br>Tidak apa-apa — catat manual lewat <b>Timbang &amp; Catat</b>, hasilnya sama-sama tercatat.", "");
+  }).finally(function () { $("#scanBtn").disabled = false; });
+}
+;
+"use strict";
+/* ---------- Gym & Skincare ---------- */
+var weightChartObj = null;
+function sortedWeights() {
+  return state.weightLog.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+}
+function drawWeightChart() {
+  var canvas = $("#weightChart");
+  if (!canvas) return;
+  var data = sortedWeights();
+  if (window.Chart) {
+    if (weightChartObj) weightChartObj.destroy();
+    weightChartObj = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: data.map(function (w) { return w.date.slice(5); }),
+        datasets: [{
+          label: "Berat (kg)", data: data.map(function (w) { return w.kg; }),
+          borderColor: "#8b5cf6", backgroundColor: "rgba(139,92,246,.25)",
+          fill: true, tension: 0.35, pointBackgroundColor: "#38bdf8", pointRadius: 4
+        }, {
+          label: "Target atas 72 kg", data: data.map(function () { return 72; }),
+          borderColor: "#34d399", borderDash: [6, 6], pointRadius: 0, fill: false
+        }]
+      },
+      options: {
+        responsive: false, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: "#9aa7c2" } } },
+        scales: {
+          x: { ticks: { color: "#9aa7c2" }, grid: { color: "rgba(255,255,255,.06)" } },
+          y: { ticks: { color: "#9aa7c2" }, grid: { color: "rgba(255,255,255,.06)" } }
+        }
+      }
+    });
+    return;
+  }
+  /* Fallback canvas sederhana bila Chart.js CDN tidak termuat */
+  var ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#9aa7c2"; ctx.font = "14px system-ui";
+  if (data.length < 2) {
+    ctx.fillText(data.length ? "Satu data tercatat: " + data[0].kg + " kg. Catat lagi minggu depan untuk melihat tren."
+                             : "Belum ada data berat. Catat berat pertamamu di atas.", 12, 32);
+    return;
+  }
+  var vals = data.map(function (w) { return w.kg; }).concat([66, 72]);
+  var min = Math.min.apply(null, vals) - 1, max = Math.max.apply(null, vals) + 1;
+  function X(i) { return 36 + i * (W - 56) / (data.length - 1); }
+  function Y(v) { return H - 30 - (v - min) / (max - min) * (H - 60); }
+  ctx.strokeStyle = "rgba(52,211,153,.7)"; ctx.setLineDash([6, 6]);
+  ctx.beginPath(); ctx.moveTo(36, Y(72)); ctx.lineTo(W - 20, Y(72)); ctx.stroke();
+  ctx.setLineDash([]); ctx.fillStyle = "#34d399"; ctx.fillText("72 kg", 2, Y(72) + 4);
+  ctx.strokeStyle = "#8b5cf6"; ctx.lineWidth = 3; ctx.beginPath();
+  data.forEach(function (w, i) { i ? ctx.lineTo(X(i), Y(w.kg)) : ctx.moveTo(X(i), Y(w.kg)); });
+  ctx.stroke();
+  ctx.fillStyle = "#38bdf8";
+  data.forEach(function (w, i) {
+    ctx.beginPath(); ctx.arc(X(i), Y(w.kg), 4.5, 0, 7); ctx.fill();
+    ctx.fillStyle = "#eef2ff"; ctx.fillText(w.kg, X(i) - 10, Y(w.kg) - 10); ctx.fillStyle = "#38bdf8";
+  });
+}
+function renderGym() {
+  ensureToday();
+  var data = sortedWeights();
+  $("#weightList").innerHTML = data.length ? data.slice().reverse().map(function (w) {
+    var d = new Date(w.date + "T00:00:00");
+    return '<div class="rowline"><div class="grow"><div class="name">' +
+      String(w.kg).replace(".", ",") + ' kg</div><div class="meta">' +
+      DAYS_ID[d.getDay()] + ", " + d.getDate() + " " + MONTHS_ID[d.getMonth()] + " " + d.getFullYear() +
+      '</div></div><button class="delbtn" data-weight-del="' + w.id + '" aria-label="Hapus catatan berat">🗑</button></div>';
+  }).join("") : '<p class="muted small">Belum ada catatan berat.</p>';
+  $$("[data-weight-del]").forEach(function (btn) {
+    btn.onclick = function () {
+      state.weightLog = state.weightLog.filter(function (w) { return w.id !== btn.getAttribute("data-weight-del"); });
+      save(); renderAll();
+    };
+  });
+  ["pagi", "siang", "malam", "eksfo"].forEach(function (key) {
+    var box = $("#skin" + key.charAt(0).toUpperCase() + key.slice(1));
+    box.innerHTML = SKIN[key].map(function (item, i) {
+      var id = key + ":" + i, on = !!state.day.skin[id];
+      return '<label class="check ' + (on ? "done" : "") + '"><input type="checkbox" data-skin="' + id + '"' +
+        (on ? " checked" : "") + '><span class="grow name">' + esc(item) + "</span></label>";
+    }).join("");
+  });
+  var dow = new Date().getDay();
+  $("#exfoHint").textContent = (dow === 0 || dow === 3)
+    ? "Hari ini jadwal eksfoliasi ✨ (Rabu & Minggu)."
+    : "Hari ini bukan jadwal eksfoliasi — berikutnya " + (dow < 3 ? "Rabu" : "Minggu") + ".";
+  $$("[data-skin]").forEach(function (cb) {
+    cb.onchange = function () {
+      state.day.skin[cb.getAttribute("data-skin")] = cb.checked;
+      save(); renderGym();
+    };
+  });
+  drawWeightChart();
+}
+function initGym() {
+  $("#weightDate").value = todayStr();
+  $("#weightAdd").onclick = function () {
+    var kg = num($("#weightKg").value), date = $("#weightDate").value || todayStr();
+    if (kg < 30 || kg > 200) { toast("Berat tidak wajar", "Isi berat dalam kg, mis. 79,5.", "⚠️"); return; }
+    state.weightLog = state.weightLog.filter(function (w) { return w.date !== date; });
+    state.weightLog.push({ id: uid(), date: date, kg: Math.round(kg * 10) / 10 });
+    $("#weightKg").value = "";
+    save(); renderAll();
+    toast("Berat tercatat ⚖️", kg + " kg pada " + date + ". Konsisten tiap minggu ya.", "🏋️");
+  };
+}
+
+/* ---------- Gadget & UT ---------- */
+function renderGadget() {
+  var eta = etaNow();
+  $("#gadgetTargets").innerHTML = state.targets.map(function (t, i) {
+    return '<div class="rowline" style="align-items:flex-start"><div class="grow">' +
+      '<div class="name">' + t.icon + " " + esc(t.label) + "</div>" +
+      '<div class="bar"><i style="width:' + eta[i].pct.toFixed(1) + '%"></i></div>' +
+      '<div class="meta">Terkumpul ' + rp(eta[i].allocated) + " / " + rp(t.amount) +
+      " · ETA <b>" + esc(eta[i].etaLabel) + "</b></div></div>" +
+      '<div style="width:158px;flex:0 0 158px"><div class="money-wrap"><span>Rp</span>' +
+      '<input type="number" inputmode="numeric" min="0" step="50000" value="' + t.amount +
+      '" data-target-amount="' + t.id + '" aria-label="Budget target"></div></div></div>';
+  }).join("");
+  bindTargetInputs();
+  $("#codList").innerHTML = COD_ITEMS.map(function (item, i) {
+    var on = !!state.cod[i];
+    return '<label class="check ' + (on ? "done" : "") + '"><input type="checkbox" data-cod="' + i + '"' +
+      (on ? " checked" : "") + '><span class="grow name">' + esc(item) + "</span></label>";
+  }).join("");
+  $$("[data-cod]").forEach(function (cb) {
+    cb.onchange = function () {
+      state.cod[cb.getAttribute("data-cod")] = cb.checked;
+      save(); renderGadget();
+    };
+  });
+}
+function initGadget() {
+  $("#codReset").onclick = function () { state.cod = {}; save(); renderGadget(); };
+}
+
+/* ---------- Pusat Pengingat ---------- */
+function reminderNext(r, from) {
+  var p = r.time.split(":"), base = new Date(from || new Date());
+  for (var add = 0; add < 8; add++) {
+    var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + add,
+                     Number(p[0]), Number(p[1]), 0, 0);
+    if (d <= base) continue;
+    if (r.days && r.days.indexOf(d.getDay()) < 0) continue;
+    return d;
+  }
+  return null;
+}
+function nextReminder() {
+  var best = null;
+  REMINDERS.forEach(function (r) {
+    if (!state.reminders[r.id]) return;
+    var d = reminderNext(r);
+    if (d && (!best || d < best.at)) best = { r: r, at: d };
+  });
+  return best;
+}
+function fmtCountdown(ms) {
+  if (ms < 0) ms = 0;
+  var s = Math.floor(ms / 1000);
+  var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+  if (h >= 24) return Math.floor(h / 24) + " hari " + (h % 24) + " jam";
+  return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0");
+}
+function notifStatusText() {
+  if (!("Notification" in window)) return "tidak didukung browser ini";
+  return { granted: "diizinkan ✅", denied: "ditolak 🚫 (ubah di pengaturan browser)",
+           default: "belum diminta" }[Notification.permission] || Notification.permission;
+}
+function renderReminders() {
+  $("#reminderList").innerHTML = REMINDERS.map(function (r) {
+    var on = !!state.reminders[r.id];
+    var nxt = on ? reminderNext(r) : null;
+    return '<div class="rowline" style="align-items:flex-start"><div style="font-size:1.5rem">' + r.icon + "</div>" +
+      '<div class="grow"><div class="name">' + esc(r.name) + ' <span class="pill blue">' +
+      r.time.replace(":", ".") + " WIB</span></div>" +
+      '<div class="meta">' + esc(r.desc) + "</div>" +
+      (nxt ? '<div class="meta">Berikutnya: ' + DAYS_ID[nxt.getDay()] + ", " + nxt.getDate() + " " +
+        MONTHS_ID[nxt.getMonth()] + " · " + r.time.replace(":", ".") + "</div>" : "") +
+      '</div><label class="switch"><input type="checkbox" data-reminder="' + r.id + '"' +
+      (on ? " checked" : "") + ' aria-label="Aktifkan ' + esc(r.name) + '"><span class="track"></span></label></div>';
+  }).join("");
+  $$("[data-reminder]").forEach(function (cb) {
+    cb.onchange = function () {
+      state.reminders[cb.getAttribute("data-reminder")] = cb.checked;
+      save(); renderReminders(); tickReminders();
+    };
+  });
+  $("#notifStatus").textContent = notifStatusText();
+  $("#bellDot").hidden = !(("Notification" in window) && Notification.permission === "granted");
+}
+function fireBrowserNotification(title, body) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  var opts = { body: body, icon: "icon.svg", badge: "icon.svg", tag: "lifeos-" + title, lang: "id" };
+  if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+    navigator.serviceWorker.ready.then(function (reg) {
+      if (reg.showNotification) reg.showNotification(title, opts);
+      else new Notification(title, opts);
+    }).catch(function () { try { new Notification(title, opts); } catch (e) {} });
+  } else {
+    try { new Notification(title, opts); } catch (e) {}
+  }
+}
+function checkDueReminders(now) {
+  var hhmm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  REMINDERS.forEach(function (r) {
+    if (!state.reminders[r.id] || r.time !== hhmm) return;
+    if (r.days && r.days.indexOf(now.getDay()) < 0) return;
+    var stamp = todayStr(now) + " " + r.time;
+    if (state.lastFired[r.id] === stamp) return; /* jangan dobel di menit yang sama */
+    state.lastFired[r.id] = stamp;
+    save();
+    toast(r.icon + " " + r.name, r.body, r.icon);
+    fireBrowserNotification(r.icon + " " + r.name + " — Life OS", r.body);
+  });
+}
+function tickReminders() {
+  var now = new Date();
+  checkDueReminders(now);
+  var nxt = nextReminder();
+  var name = nxt ? nxt.r.icon + " " + nxt.r.name : "Semua pengingat nonaktif";
+  var cd = nxt ? fmtCountdown(nxt.at - now) : "--:--:--";
+  var when = nxt
+    ? DAYS_ID[nxt.at.getDay()] + ", " + nxt.at.getDate() + " " + MONTHS_ID[nxt.at.getMonth()] +
+      " " + nxt.at.getFullYear() + " pukul " + nxt.r.time.replace(":", ".")
+    : "Aktifkan minimal satu jadwal di bawah.";
+  $("#nextReminderName").textContent = name;
+  $("#nextCountdown").textContent = cd;
+  $("#nextReminderWhen").textContent = when;
+  $("#dashNextReminder").textContent = nxt ? name + " — " + when : name;
+  $("#dashCountdown").textContent = cd;
+}
+function initReminders() {
+  $("#notifEnable").onclick = function () {
+    if (!("Notification" in window)) {
+      toast("Tidak didukung", "Browser ini tidak mendukung Notification API. Banner dalam aplikasi tetap bekerja.", "⚠️");
+      return;
+    }
+    Notification.requestPermission().then(function (perm) {
+      renderReminders(); renderDashboard();
+      if (perm === "granted") {
+        toast("Notifikasi aktif ✅", "Pengingat akan muncul saat jadwal tiba selagi web terbuka / terpasang sebagai PWA.", "🔔");
+        fireBrowserNotification("🔔 Notifikasi Life OS aktif",
+          "Skincare pagi 07.15, sunscreen 12.30, malam 21.00. Semangat glow-up!");
+      } else {
+        toast("Izin belum diberikan", "Banner dalam aplikasi tetap muncul. Kamu bisa mengizinkan lewat pengaturan browser.", "ℹ️");
+      }
+    });
+  };
+  $("#notifTest").onclick = function () {
+    toast("🧪 Tes pengingat", "Begini tampilan banner dalam aplikasi saat jadwal tiba.", "⏰");
+    if (("Notification" in window) && Notification.permission === "granted") {
+      fireBrowserNotification("🧪 Tes Notifikasi Life OS", "Berhasil! Notifikasi browser bekerja.");
+    } else {
+      toast("Notifikasi browser belum aktif", "Tekan “Aktifkan Notifikasi Browser” dulu untuk tes versi browser-nya.", "ℹ️");
+    }
+  };
+  setInterval(tickReminders, 1000);
+  tickReminders();
+}
+
+/* ---------- Export / Import / Reset ---------- */
+function initData() {
+  $("#exportBtn").onclick = function () {
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "life-os-2027-backup-" + todayStr() + ".json";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    toast("Export selesai ⬇️", "File JSON cadangan sudah diunduh.", "🗄️");
+  };
+  $("#importBtn").onclick = function () { $("#importFile").click(); };
+  $("#importFile").onchange = function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    file.text().then(function (text) {
+      var data = JSON.parse(text);
+      if (!data || typeof data !== "object" || !Array.isArray(data.targets))
+        throw new Error("format tidak dikenal");
+      var d = defaultState();
+      for (var k in d) if (data[k] === undefined) data[k] = d[k];
+      state = data; ensureToday(); save(); renderAll();
+      toast("Import berhasil ⬆️", "Data dari file cadangan sudah dimuat.", "🗄️");
+    }).catch(function () {
+      toast("Import gagal", "File bukan cadangan Life OS yang valid.", "⚠️");
+    });
+    this.value = "";
+  };
+  $("#resetBtn").onclick = function () {
+    if (!confirm("Reset semua data ke default? Transaksi, log makanan, berat, dan pengaturan akan hilang. Export dulu bila perlu.")) return;
+    state = defaultState(); save(); renderAll();
+    toast("Sudah di-reset ↺", "Data kembali ke default (saldo Rp984.535, surplus Rp1.464.280/bln).", "🦕");
+  };
+}
+
+/* ---------- PWA: service worker + install ---------- */
+var deferredInstall = null;
+function initPWA() {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* tetap jalan tanpa SW */ });
+  }
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    deferredInstall = e;
+    $("#installBtn").hidden = false;
+    $("#installBtn2").hidden = false;
+  });
+  function doInstall() {
+    if (!deferredInstall) {
+      toast("Pasang aplikasi", "Buka menu browser → “Add to Home screen / Pasang aplikasi”.", "📲");
+      return;
+    }
+    deferredInstall.prompt();
+    deferredInstall.userChoice.then(function () {
+      deferredInstall = null;
+      $("#installBtn").hidden = true;
+      $("#installBtn2").hidden = true;
+    });
+  }
+  $("#installBtn").onclick = doInstall;
+  $("#installBtn2").onclick = doInstall;
+}
+
+/* ---------- Render semua & mulai ---------- */
+function renderAll() {
+  renderDashboard();
+  renderFinance();
+  renderDiet();
+  renderGym();
+  renderGadget();
+  renderReminders();
+  tickReminders();
+}
+(function init() {
+  var now = new Date();
+  $("#todayLabel").textContent = DAYS_ID[now.getDay()] + ", " + now.getDate() + " " +
+    MONTHS_ID[now.getMonth()] + " " + now.getFullYear();
+  initFinance();
+  initDiet();
+  initGym();
+  initGadget();
+  initReminders();
+  initData();
+  initPWA();
+  renderAll();
+  /* Tilt 3D halus pada kartu (desktop, pointer presisi saja) */
+  if (window.matchMedia && matchMedia("(hover:hover) and (pointer:fine)").matches) {
+    document.addEventListener("mousemove", function (e) {
+      var card = e.target.closest && e.target.closest(".card");
+      $$(".card").forEach(function (c) { if (c !== card) c.style.transform = ""; });
+      if (!card) return;
+      var r = card.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width - 0.5;
+      var y = (e.clientY - r.top) / r.height - 0.5;
+      card.style.transform = "perspective(900px) rotateY(" + (x * 4) + "deg) rotateX(" + (-y * 4) + "deg) translateY(-2px)";
+    });
+  }
+})();

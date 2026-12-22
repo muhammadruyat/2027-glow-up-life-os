@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080c14">
+<meta name="description" content="2027 Glow-Up & Life OS — keuangan, diet, gym, skincare, gadget & kuliah UT dalam satu aplikasi web.">
+<title>2027 Glow-Up &amp; Life OS</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="orb3" aria-hidden="true"></div>
+<div class="shell">
+
+  <!-- Sidebar desktop -->
+  <aside class="sidebar" aria-label="Navigasi utama">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">🦕</div>
+      <div><b>2027 Glow-Up<br>&amp; Life OS</b><br><small>© nadasaurus</small></div>
+    </div>
+    <button class="nav on" data-nav="dashboard"><span class="ic">🏠</span>Dashboard</button>
+    <button class="nav" data-nav="keuangan"><span class="ic">💰</span>Keuangan</button>
+    <button class="nav" data-nav="diet"><span class="ic">🥗</span>Diet &amp; AI Food Scan</button>
+    <button class="nav" data-nav="gym"><span class="ic">🏋️</span>Gym &amp; Skincare</button>
+    <button class="nav" data-nav="gadget"><span class="ic">📱</span>Target Gadget &amp; Kuliah UT</button>
+    <button class="nav" data-nav="pengingat"><span class="ic">⏰</span>Pusat Pengingat</button>
+    <div class="foot">Data tersimpan lokal di perangkat ini (localStorage).<br>© nadasaurus</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="logo" aria-hidden="true">🦕</div>
+      <div>
+        <h1>2027 Glow-Up <span class="grad-text">&amp; Life OS</span></h1>
+        <p class="sub" id="todayLabel">—</p>
+      </div>
+      <div class="spacer"></div>
+      <button class="iconbtn" id="installBtn" title="Pasang aplikasi (PWA)" aria-label="Pasang aplikasi" hidden>📲</button>
+      <button class="iconbtn" data-nav="pengingat" title="Pusat Pengingat" aria-label="Buka Pusat Pengingat">🔔<span class="dot" id="bellDot" hidden></span></button>
+    </header>
+
+    <!-- ================= DASHBOARD ================= -->
+    <section class="view active" id="view-dashboard">
+      <div class="card hero mb">
+        <span class="pill">✨ Misi 2027: badan sehat, kulit bersih, gadget baru, kuliah UT</span>
+        <div class="big">Saldo tabungan <span class="grad-text" id="dashSaldo">Rp0</span></div>
+        <p class="muted" style="margin:0">Surplus bulanan <b class="pos" id="dashSurplus">Rp0</b> · Target terdekat:
+          <b id="dashNextTarget">—</b> <span id="dashNextEta" class="pill green">—</span></p>
+      </div>
+
+      <div class="grid c2">
+        <div class="card">
+          <h3>👤 Profil Ringkas</h3>
+          <div class="statgrid">
+            <div class="stat"><div class="v">19 → 20 th</div><div class="k">Ulang tahun Apr 2027</div></div>
+            <div class="stat"><div class="v">167 cm</div><div class="k">Tinggi badan</div></div>
+            <div class="stat"><div class="v" id="dashWeight">80+ kg</div><div class="k">Berat sekarang</div></div>
+            <div class="stat"><div class="v">66–72 kg</div><div class="k">Target berat sehat</div></div>
+          </div>
+          <p class="hint mt">Fokus: defisit kalori ringan + protein cukup + latihan beban, bukan diet ekstrem. Turun 0,5–0,75 kg/minggu sudah sangat bagus.</p>
+        </div>
+
+        <div class="card">
+          <h3>🔥 Hari Ini</h3>
+          <div class="rowline"><div class="grow"><div class="name">Kalori</div>
+            <div class="bar amber"><i id="barKcal" style="width:0%"></i></div></div>
+            <div class="amt"><span id="dashKcal">0</span>/1750 kkal</div></div>
+          <div class="rowline"><div class="grow"><div class="name">Protein</div>
+            <div class="bar"><i id="barProtein" style="width:0%"></i></div></div>
+            <div class="amt"><span id="dashProtein">0</span>/115 g</div></div>
+          <div class="rowline"><div class="grow"><div class="name">Air minum</div>
+            <div class="bar blue"><i id="barWater" style="width:0%"></i></div></div>
+            <div class="amt"><span id="dashWater">0</span>/3 L</div></div>
+          <div class="btnrow mt">
+            <button class="btn small" data-add-water="250">💧 +250 ml</button>
+            <button class="btn small" data-add-water="500">💧 +500 ml</button>
+            <button class="btn small" data-nav="diet">🍽️ Catat makan</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>🎯 Misi Hari Ini <span class="pill blue" id="missionCount">0/0</span></h3>
+          <div id="missionList"></div>
+        </div>
+
+        <div class="card">
+          <h3>⏰ Pengingat Berikutnya</h3>
+          <p class="hint" id="dashNextReminder">Memuat jadwal…</p>
+          <div class="countdown grad-text" id="dashCountdown">--:--:--</div>
+          <div class="btnrow mt">
+            <button class="btn primary" data-nav="pengingat">Buka Pusat Pengingat</button>
+          </div>
+          <p class="hint mt" style="margin-bottom:0">Status izin notifikasi: <b id="dashNotifStatus">—</b></p>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <h3>🚀 Peta Target (ETA Waterfall)</h3>
+        <p class="hint">Saldo + surplus dialokasikan berurutan: HP → Laptop UT → UKT UT. Ubah angka di tab Keuangan, ETA di sini ikut berubah real-time.</p>
+        <div id="dashEta"></div>
+        <div class="btnrow mt"><button class="btn" data-nav="gadget">📱 Detail Gadget &amp; UT</button>
+        <button class="btn" data-nav="keuangan">💰 Atur Keuangan</button></div>
+      </div>
+
+      <div class="card mt">
+        <h3>🗄️ Data Kamu</h3>
+        <p class="hint">Semua data tersimpan di localStorage browser ini. Export JSON untuk cadangan/pindah perangkat.</p>
+        <div class="btnrow">
+          <button class="btn" id="exportBtn">⬇️ Export JSON</button>
+          <button class="btn" id="importBtn">⬆️ Import JSON</button>
+          <button class="btn danger" id="resetBtn">↺ Reset ke Default</button>
+        </div>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+    </section>
+
+    <!-- ================= KEUANGAN ================= -->
+    <section class="view" id="view-keuangan">
+      <h2>💰 Keuangan</h2>
+      <p class="lead">Semua nominal bisa diedit langsung — surplus &amp; ETA target terhitung ulang seketika dan tersimpan otomatis.</p>
+
+      <div class="grid c2">
+        <div class="card">
+          <h3>🏦 Saldo &amp; Surplus</h3>
+          <div class="field"><label class="flabel" for="saldoAwal">Saldo awal tabungan</label>
+            <div class="money-wrap"><span>Rp</span><input type="number" id="saldoAwal" inputmode="numeric" min="0" step="1000"></div></div>
+          <div class="statgrid">
+            <div class="stat"><div class="v" id="finSaldo">Rp0</div><div class="k">Saldo sekarang (awal + transaksi)</div></div>
+            <div class="stat"><div class="v pos" id="finSurplus">Rp0</div><div class="k">Surplus / bulan</div></div>
+            <div class="stat"><div class="v" id="finIncome">Rp0</div><div class="k">Total pemasukan / bln</div></div>
+            <div class="stat"><div class="v" id="finExpense">Rp0</div><div class="k">Total pengeluaran / bln</div></div>
+          </div>
+          <div id="finWarn" class="note mt" hidden>⚠️ Surplus nol/negatif — ETA target tidak bisa dihitung. Kurangi pengeluaran atau tambah pemasukan dulu ya.</div>
+        </div>
+
+        <div class="card">
+          <h3>⚡ Quick Transaction</h3>
+          <p class="hint">Catat uang masuk/keluar di luar anggaran bulanan. Langsung mengubah saldo &amp; ETA.</p>
+          <div class="seg mb" role="group" aria-label="Jenis transaksi">
+            <button type="button" id="qtIn" class="on">＋ Pemasukan</button>
+            <button type="button" id="qtOut">－ Pengeluaran</button>
+          </div>
+          <div class="frow">
+            <div class="field"><label class="flabel" for="qtAmount">Nominal</label>
+              <div class="money-wrap"><span>Rp</span><input type="number" id="qtAmount" inputmode="numeric" min="0" step="1000" placeholder="50000"></div></div>
+            <div class="field"><label class="flabel" for="qtNote">Catatan</label>
+              <input type="text" id="qtNote" placeholder="cth: orderan Maxim ekstra"></div>
+          </div>
+          <button class="btn primary block" id="qtAdd">Catat Transaksi</button>
+          <h3 class="mt">🧾 Riwayat Transaksi</h3>
+          <div id="txList"><p class="muted small">Belum ada transaksi.</p></div>
+        </div>
+
+        <div class="card">
+          <h3>📥 Pemasukan Bulanan</h3>
+          <div id="incomeList"></div>
+          <div class="btnrow mt"><button class="btn small" data-add-row="income">＋ Tambah pemasukan</button></div>
+        </div>
+
+        <div class="card">
+          <h3>📤 Pengeluaran Bulanan</h3>
+          <div id="expenseList"></div>
+          <div class="btnrow mt"><button class="btn small" data-add-row="expense">＋ Tambah pengeluaran</button></div>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <h3>🎯 Target Berurutan (Waterfall)</h3>
+        <p class="hint">Urutan alokasi: HP dulu, lalu Laptop UT, terakhir UKT UT. Estimasi bulan dihitung dari saldo sekarang + surplus yang mengalir terus (pemasukan harian seperti Maxim membuat target bisa tercapai di tengah bulan).</p>
+        <div id="targetList"></div>
+      </div>
+    </section>
+
+    <!-- ================= DIET ================= -->
+    <section class="view" id="view-diet">
+      <h2>🥗 Diet &amp; AI Food Scan</h2>
+      <p class="lead">Target harian: <b>1750 kkal</b> · protein <b>115 g</b> · air <b>3 L</b>. Timbang pakai SF-400, catat gramnya, nutrisi terhitung proporsional.</p>
+
+      <div class="grid c2">
+        <div class="card">
+          <h3>⚖️ Timbang &amp; Catat</h3>
+          <div class="frow">
+            <div class="field"><label class="flabel" for="weighFood">Makanan</label><select id="weighFood"></select></div>
+            <div class="field"><label class="flabel" for="weighGram">Berat (gram)</label>
+              <input type="number" id="weighGram" inputmode="numeric" min="0" step="5" value="150"></div>
+          </div>
+          <div class="note blue mb" id="weighResult">—</div>
+          <button class="btn primary block" id="weighAdd">🍽️ Catat ke Hari Ini</button>
+          <h3 class="mt">⚡ Preset 1-Klik (langsung tercatat)</h3>
+          <div class="chips" id="presetChips" style="margin-bottom:0"></div>
+        </div>
+
+        <div class="card">
+          <h3>📸 AI Food Scan (Gemini)</h3>
+          <p class="hint">Foto makanan + layar timbangan SF-400. AI mengenali makanan &amp; membaca gram, lalu mengisi nutrisi yang <b>bisa kamu edit</b> sebelum dicatat.</p>
+          <div class="field"><label class="flabel" for="geminiKey">Gemini API Key (tersimpan lokal di perangkat ini)</label>
+            <input type="password" id="geminiKey" placeholder="Tempel API key dari Google AI Studio" autocomplete="off"></div>
+          <div class="frow">
+            <div class="field"><label class="flabel" for="scanFile">Foto makanan / timbangan</label>
+              <input type="file" id="scanFile" accept="image/*" capture="environment"></div>
+            <div class="field"><label class="flabel" for="scanGram">Gram manual (opsional)</label>
+              <input type="number" id="scanGram" inputmode="numeric" min="0" step="1" placeholder="cth: 185"></div>
+          </div>
+          <img id="previewImg" alt="Pratinjau foto makanan">
+          <div class="btnrow mt">
+            <button class="btn primary" id="scanBtn">🤖 Analisis dengan AI</button>
+          </div>
+          <div id="scanStatus" class="note blue mt">Tanpa API key pun jalur manual berfungsi penuh: pilih makanan + gram di kartu “Timbang &amp; Catat”, atau isi hasil scan manual di bawah ini.</div>
+          <div class="frow mt">
+            <div class="field"><label class="flabel" for="scanName">Nama makanan (hasil, bisa diedit)</label>
+              <input type="text" id="scanName" placeholder="cth: Nasi + dada ayam"></div>
+            <div class="field"><label class="flabel" for="scanGramOut">Gram</label>
+              <input type="number" id="scanGramOut" inputmode="numeric" min="0" step="1"></div>
+          </div>
+          <div class="frow">
+            <div class="field"><label class="flabel" for="scanKcal">Kalori (kkal)</label>
+              <input type="number" id="scanKcal" inputmode="numeric" min="0" step="1"></div>
+            <div class="field"><label class="flabel" for="scanProtein">Protein (g)</label>
+              <input type="number" id="scanProtein" inputmode="numeric" min="0" step="0.1"></div>
+          </div>
+          <button class="btn green block" id="scanAdd">✅ Catat Hasil Ini ke Hari Ini</button>
+          <p class="hint mt" style="margin-bottom:0">API key hanya dikirim ke Google (generativelanguage.googleapis.com) saat kamu menekan tombol analisis. Jangan bagikan key ke siapa pun.</p>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <h3>🍽️ Log Makanan Hari Ini <span class="pill green" id="foodLogTotal">0 kkal · 0 g protein</span></h3>
+        <div id="foodLog"><p class="muted small">Belum ada makanan tercatat hari ini.</p></div>
+      </div>
+
+      <div class="card mt">
+        <h3>👨‍🍳 Menu Resep Hemat &amp; Tinggi Protein</h3>
+        <div class="chips" id="recipeFilter">
+          <button class="chip on" data-rf="semua">Semua</button>
+          <button class="chip" data-rf="sarapan">🌅 Sarapan</button>
+          <button class="chip" data-rf="siang">☀️ Siang</button>
+          <button class="chip" data-rf="malam">🌙 Malam</button>
+          <button class="chip" data-rf="camilan">🍌 Camilan</button>
+        </div>
+        <div class="grid c2" id="recipeGrid"></div>
+      </div>
+
+      <div class="grid c2 mt">
+        <div class="card">
+          <h3>🛒 Checklist Belanja Mingguan</h3>
+          <p class="hint">Harga bisa diedit. Centang yang sudah terbeli.</p>
+          <div class="rowline"><div class="grow"><div class="name">Progress terbeli</div>
+            <div class="bar green"><i id="shopBar" style="width:0%"></i></div></div>
+            <div class="amt" id="shopProgress">0/0</div></div>
+          <div id="shopList"></div>
+          <div class="rowline"><div class="grow name">Total estimasi</div><div class="amt" id="shopTotal">Rp0</div></div>
+          <div class="rowline"><div class="grow name">Sudah terbeli</div><div class="amt pos" id="shopBought">Rp0</div></div>
+          <div class="btnrow mt">
+            <button class="btn small" id="shopAdd">＋ Tambah item</button>
+            <button class="btn small" id="shopReset">↺ Lepas semua centang</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>📚 Database Nutrisi (per 100 g)</h3>
+          <p class="hint">Nilai kalori/protein per 100 gram, bisa diedit sesuai label kemasanmu.</p>
+          <div id="foodDbList"></div>
+          <div class="btnrow mt"><button class="btn small" id="foodDbAdd">＋ Tambah makanan</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= GYM & SKINCARE ================= -->
+    <section class="view" id="view-gym">
+      <h2>🏋️ Gym &amp; Skincare</h2>
+      <p class="lead">Latihan beban 3–4×/minggu + skincare konsisten = glow-up yang kelihatan. Catat berat tiap minggu, foto progress tiap bulan.</p>
+
+      <div class="grid c2">
+        <div class="card">
+          <h3>⚖️ Berat Badan Mingguan</h3>
+          <div class="frow">
+            <div class="field"><label class="flabel" for="weightDate">Tanggal</label><input type="date" id="weightDate"></div>
+            <div class="field"><label class="flabel" for="weightKg">Berat (kg)</label>
+              <input type="number" id="weightKg" inputmode="decimal" min="30" max="200" step="0.1" placeholder="80.0"></div>
+          </div>
+          <button class="btn primary block" id="weightAdd">Catat Berat</button>
+          <div class="mt"><canvas class="chart" id="weightChart" width="640" height="220" aria-label="Grafik berat badan"></canvas></div>
+          <div id="weightList" class="mt"></div>
+        </div>
+
+        <div class="card">
+          <h3>🧴 Checklist Skincare Hari Ini</h3>
+          <p class="hint">Produk: Cetaphil (cleanser) · Facetology (sunscreen) · Azarine (serum/moisturizer) · Elformula (eksfoliasi).</p>
+          <h3>🌅 Pagi (07.15)</h3><div id="skinPagi"></div>
+          <h3 class="mt">☀️ Siang (12.30)</h3><div id="skinSiang"></div>
+          <h3 class="mt">🌙 Malam (21.00)</h3><div id="skinMalam"></div>
+          <h3 class="mt">✨ Eksfoliasi — Rabu &amp; Minggu (21.00)</h3>
+          <p class="hint" id="exfoHint"></p><div id="skinExfo"></div>
+          <div class="note mt">Jangan eksfoliasi tiap hari dan jangan campur eksfoliasi dengan retinol/benzoyl peroxide di malam yang sama. Sunscreen pagi + re-apply siang itu wajib — percuma skincare mahal kalau kena matahari terus pas ngojek Maxim. 🛵</div>
+        </div>
+      </div>
+
+      <div class="grid c2 mt">
+        <div class="card">
+          <h3>🌱 Fase 1 — Adaptasi (Minggu 1–6)</h3>
+          <span class="pill green">Full body 3×/minggu · Sen–Rab–Jum</span>
+          <ul class="tight">
+            <li>Goblet squat / leg press — 3×10</li>
+            <li>Chest press machine / push-up — 3×8–12</li>
+            <li>Lat pulldown — 3×10</li>
+            <li>Seated row — 3×10</li>
+            <li>Romanian deadlift dumbbell — 3×10</li>
+            <li>Plank — 3×30–45 detik</li>
+            <li>Jalan kaki / treadmill miring 15–20 mnt setelah latihan</li>
+          </ul>
+          <p class="hint">Target fase ini: teknik benar, kebiasaan terbentuk, badan tidak kaget. Beban ringan-sedang, sisakan 2–3 repetisi cadangan.</p>
+        </div>
+        <div class="card">
+          <h3>🔥 Fase 2 — Progresif (Minggu 7+)</h3>
+          <span class="pill">Upper/Lower 4×/minggu · Sen–Sel–Kam–Jum</span>
+          <ul class="tight">
+            <li><b>Upper:</b> bench press, barbell row, overhead press, lat pulldown, curl + triceps pushdown</li>
+            <li><b>Lower:</b> squat, Romanian deadlift, leg press, leg curl, calf raise</li>
+            <li>Tambah beban 2,5 kg bila semua set mencapai repetisi atas dengan teknik rapi</li>
+            <li>Cardio ringan 2×/minggu 25–30 mnt (jalan cepat cukup)</li>
+            <li>Tidur 7–8 jam — otot &amp; kulit pulih saat tidur, bukan saat latihan</li>
+          </ul>
+          <p class="hint">Nyeri otot ringan 1–2 hari itu normal; nyeri sendi tajam bukan — turunkan beban dan perbaiki teknik.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= GADGET & UT ================= -->
+    <section class="view" id="view-gadget">
+      <h2>📱 Target Gadget &amp; Kuliah UT</h2>
+      <p class="lead">Budget di sini sinkron dengan ETA waterfall di Keuangan — ubah di mana saja, semua ikut berubah.</p>
+
+      <div class="card mb">
+        <h3>🎯 Budget Target</h3>
+        <div id="gadgetTargets"></div>
+      </div>
+
+      <div class="grid c2">
+        <div class="card">
+          <h3>📱 Perbandingan HP Bekas (kelas ±Rp2,5 jt)</h3>
+          <p class="hint">Harga pasar bekas berubah-ubah per kota &amp; kondisi unit — jadi di sini tidak ditulis harga spesifik. Bandingkan spesifikasi &amp; kondisi, lalu cek harga wajar di marketplace/kota kamu sebelum COD.</p>
+          <div class="tablewrap"><table class="cmp">
+            <tr><th>Aspek</th><th>Samsung A34 5G</th><th>Redmi Note 13 5G</th><th>Poco X5 / X6</th></tr>
+            <tr><td>Layar</td><td>AMOLED 120Hz, terang di luar ruangan</td><td>AMOLED 120Hz</td><td>AMOLED 120Hz</td></tr>
+            <tr><td>Chipset</td><td>Dimensity 1080 — adem, cukup kencang</td><td>Dimensity 6080 — hemat daya</td><td>Snapdragon seri 7 — paling kencang buat game</td></tr>
+            <tr><td>Kamera</td><td>48MP OIS, hasil stabil &amp; natural</td><td>108MP, detail bagus siang hari</td><td>64MP OIS (X6), cukup bagus</td></tr>
+            <tr><td>Baterai</td><td>5000 mAh, awet seharian</td><td>5000 mAh</td><td>5000–5100 mAh, fast charging kencang</td></tr>
+            <tr><td>Update</td><td>Paling panjang di kelasnya (Samsung)</td><td>Menengah</td><td>Menengah</td></tr>
+            <tr><td>Cocok buat</td><td><b>Pilihan aman jangka panjang</b>, layar &amp; kamera stabil buat kerja lapangan</td><td>Foto detail + baterai awet</td><td>Game &amp; performa mentah</td></tr>
+          </table></div>
+          <p class="hint mt">Prioritas buat ngojek &amp; kerja: layar terang (kebaca di bawah matahari), baterai sehat, GPS akurat, dan bodi tahan cipratan. RAM minimal 8GB biar awet 2–3 tahun.</p>
+        </div>
+
+        <div class="card">
+          <h3>💻 Laptop Kuliah UT: ThinkPad vs Acer Swift 3</h3>
+          <div class="tablewrap"><table class="cmp">
+            <tr><th>Aspek</th><th>ThinkPad T480 / T490</th><th>Acer Swift 3 (Ryzen 5)</th></tr>
+            <tr><td>Kelebihan</td><td>Bodi bisnis bandel, keyboard terbaik, RAM &amp; SSD bisa di-upgrade (T480 2 slot RAM), baterai bisa ganda (T480)</td><td>Lebih ringan &amp; tipis, Ryzen 5 lebih kencang untuk multitasking &amp; grafis terintegrasi</td></tr>
+            <tr><td>Kekurangan</td><td>Lebih berat, layar standar cenderung redup, prosesor generasi lebih tua</td><td>RAM sering soldered (tidak bisa upgrade), engsel &amp; bodi lebih ringkih</td></tr>
+            <tr><td>Buat UT</td><td>Sangat cukup: Word, browser, Zoom/tutorial online, e-learning</td><td>Sangat cukup, lebih enak dibawa &amp; lebih cepat</td></tr>
+            <tr><td>Pilih jika</td><td>Mau awet bertahun-tahun, upgrade murah, tidak masalah berat</td><td>Mobilitas tinggi, mau performa &amp; layar lebih baik</td></tr>
+          </table></div>
+          <p class="hint mt">Apa pun pilihannya: minimal RAM 8GB (idealnya 16GB), SSD 256GB+, dan cek kesehatan baterai. Hindari HDD — lemotnya bikin malas belajar.</p>
+        </div>
+
+        <div class="card">
+          <h3>🤝 Checklist COD / Cek Unit Bekas</h3>
+          <div id="codList"></div>
+          <div class="btnrow mt"><button class="btn small" id="codReset">↺ Reset checklist COD</button></div>
+        </div>
+
+        <div class="card">
+          <h3>🎓 Persiapan Kuliah UT</h3>
+          <ul class="tight">
+            <li>Siapkan dana UKT per semester sesuai target di atas — jangan sampai mengganggu dana darurat.</li>
+            <li>Dokumen: ijazah terakhir, KTP, KK, pas foto — scan &amp; simpan digitalnya.</li>
+            <li>Cek jadwal pendaftaran &amp; registrasi mata kuliah di situs resmi UT (ut.ac.id) — tanggal bisa berubah tiap semester.</li>
+            <li>Atur jadwal belajar tetap (mis. 1 jam setelah rutinitas malam) — kuliah jarak jauh menang di konsistensi.</li>
+            <li>Laptop + kuota stabil adalah “kampus”-mu: prioritaskan keduanya sebelum upgrade lain.</li>
+          </ul>
+          <div class="note blue">Urutan waterfall memang disengaja: HP (alat kerja) → Laptop (alat kuliah) → UKT (biaya kuliah). Satu-satu, tuntas, baru lanjut. 💪</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PUSAT PENGINGAT ================= -->
+    <section class="view" id="view-pengingat">
+      <h2>⏰ Pusat Pengingat Web</h2>
+      <p class="lead">Jadwal skincare harianmu, dengan hitung mundur hidup dan notifikasi browser.</p>
+
+      <div class="card hero mb">
+        <span class="pill">⏳ Pengingat berikutnya</span>
+        <div class="big" id="nextReminderName">—</div>
+        <div class="countdown grad-text" id="nextCountdown">--:--:--</div>
+        <p class="muted" style="margin:4px 0 0" id="nextReminderWhen">—</p>
+      </div>
+
+      <div class="card mb">
+        <h3>🔔 Notifikasi Browser</h3>
+        <p class="hint">Status izin saat ini: <b id="notifStatus">—</b></p>
+        <div class="btnrow">
+          <button class="btn primary" id="notifEnable">Aktifkan Notifikasi Browser</button>
+          <button class="btn" id="notifTest">🧪 Tes Notifikasi</button>
+          <button class="btn" id="installBtn2" hidden>📲 Pasang Aplikasi (PWA)</button>
+        </div>
+        <div class="note mt">
+          <b>Jujur soal batasan:</b> notifikasi browser bekerja saat web ini <b>terbuka</b> atau <b>terpasang sebagai PWA</b> di HP.
+          Web biasa tidak bisa menjanjikan notifikasi terjadwal saat aplikasi tertutup total — itu butuh server push.
+          Jadi <b>pengingat chat tetap jadi cadangan utama</b>, dan Pusat Pengingat ini adalah penguatnya saat kamu membuka aplikasi.
+          Pasang sebagai PWA (tombol 📲 / “Add to Home screen”) supaya lebih gampang dibuka tiap hari.
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🗓️ Jadwal Pengingat</h3>
+        <p class="hint">Aktif/nonaktif tersimpan otomatis. Saat jadwal tiba selagi web terbuka, muncul banner di aplikasi + notifikasi browser bila izin diberikan.</p>
+        <div id="reminderList"></div>
+      </div>
+    </section>
+
+    <p class="footer-note">2027 Glow-Up &amp; Life OS · © nadasaurus · Data tersimpan lokal di perangkatmu</p>
+  </main>
+</div>
+
+<!-- Bottom dock (HP) -->
+<nav class="dock" aria-label="Navigasi utama">
+  <button data-nav="dashboard" class="on"><span class="ic">🏠</span>Dashboard</button>
+  <button data-nav="keuangan"><span class="ic">💰</span>Keuangan</button>
+  <button data-nav="diet"><span class="ic">🥗</span>Diet</button>
+  <button data-nav="gym"><span class="ic">🏋️</span>Gym</button>
+  <button data-nav="gadget"><span class="ic">📱</span>Gadget·UT</button>
+</nav>
+
+<div id="toasts" aria-live="polite"></div>
+
+<script src="app.js" defer></script>
+
+
+
+
+
+
+</body>
+</html>
