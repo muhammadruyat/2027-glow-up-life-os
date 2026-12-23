@@ -1,5 +1,5 @@
 /* ============================================================
-   2027 Glow-Up & Life OS — redesign v6 · bahan list v7 · dropdown gadget + D1 v8 · roadmap v10 · nominal editable v11
+   2027 Glow-Up & Life OS — redesign v6 · bahan list v7 · dropdown gadget + D1 v8 · roadmap v10 · nominal editable v11 · harga second Jogja v12
    Aurora glass, kartu berlapis depth, aksen warna per kategori:
    keuangan emerald · diet amber · gym ungu · skincare pink ·
    gadget biru · dashboard violet · pengingat rose.
@@ -465,3 +465,6 @@ input[type=email]{width:100%;min-height:48px;padding:11px 14px;border-radius:14p
 .rm-editor .btn{min-height:46px}
 #roadmapResetAmounts{min-height:48px}
 @media(prefers-reduced-motion:reduce){.rm-amount:active{transform:none}}
+
+/* ---------- v12: harga second Jogja di detail gadget ---------- */
+.gadget-price{margin:8px 0;padding:10px 12px;border:1px solid rgba(52,211,153,.4);border-radius:12px;background:rgba(52,211,153,.1);font-size:.9rem;line-height:1.55;overflow-wrap:anywhere}

@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v11).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v12).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -83,8 +83,8 @@ function defaultState() {
       { id: uid(), label: "Lain-lain", amount: 0 }
     ],
     targets: [
-      { id: "hp", label: "HP (Samsung A34 5G / sekelas)", icon: "📱", amount: 0 },
-      { id: "laptop", label: "Laptop UT (ThinkPad / Swift 3)", icon: "💻", amount: 0 },
+      { id: "hp", label: "HP second Jogja (kelas Rp2,5 jt)", icon: "📱", amount: 0 },
+      { id: "laptop", label: "Laptop UT second Jogja (kelas Rp3,5 jt)", icon: "💻", amount: 0 },
       { id: "ukt", label: "UKT UT (semester pertama)", icon: "🎓", amount: 0 }
     ],
     transactions: [],
@@ -185,6 +185,9 @@ var COD_ITEMS = [
   "Fingerprint / face unlock berfungsi, sudah di-reset & akun pemilik lama keluar",
   "Bodi: tidak ada bekas jatuh parah / layar pernah ganti (cek kerapian lem)",
   "Untuk laptop: keyboard semua tombol, engsel kokoh, SSD health, charger ori",
+  "HP: cek IMEI terdaftar & sinyal semua operator jalan (waspada IMEI belum aktif), LCD ori vs bekas gantian (kerapian lem, fingerprint, warna layar)",
+  "Laptop: cek resolusi layar benar FHD 1920×1080 di pengaturan (bukan HD 1366×768), CPU persis gen 8/Ryzen 5 Pro (bukan gen 7/Ryzen 3), baterai health & tahan berapa jam",
+  "Harga listing berubah-ubah — cek ulang harga & kondisi unit saat COD, jangan jadikan harga lama patokan mati",
   "COD di tempat ramai/terang, jangan transfer duluan ke orang tak dikenal"
 ];
 
@@ -1677,156 +1680,200 @@ function initGym() {
   };
 }
 
-/* ---------- Gadget & UT: dropdown + banding (v8) ----------
+/* ---------- Gadget & UT: dropdown + banding (v12) ----------
    Spek detail HANYA tampil setelah model dipilih dari dropdown.
-   Harga tidak dikarang presisi: patokan kelas budget target
-   (HP ±Rp2,5 jt, laptop ±Rp3,5 jt) + cek harga/COD Jogja. */
+   Harga second Jogja dari deep research 23 Des 2026 (sumber utama
+   FB Marketplace DIY radius Jogja): kisaran listing + platform +
+   tanggal cek. Kandidat disaring agar realistis di budget —
+   HP ±Rp2,5 jt, laptop ±Rp3,5 jt. Model lama di atas budget
+   (A35 5G, Poco X6 5G, A34 5G, Redmi Note 13 5G, T480/T490,
+   Swift 3 Ryzen 5, Latitude 5410, EliteBook 840 G6) dikeluarkan.
+   Harga listing berubah-ubah — cek ulang saat COD. */
 var HP_MODELS = [
-  { id: "samsung-a34-5g", name: "Samsung Galaxy A34 5G (bekas)", budget: "Kelas ±Rp2,5 jt (bekas)",
-    scores: { kamera: 8, baterai: 8.5, performa: 7.5 },
-    specs: { "Layar": "6,6\" Super AMOLED 120Hz, Full HD+, terang buat luar ruangan",
-             "Chipset": "MediaTek Dimensity 1080 (6nm) — adem, cukup kencang",
-             "RAM / Storage": "8 GB / 128–256 GB, microSD bisa ditambah",
-             "Kamera": "48 MP OIS + 8 MP ultrawide + 5 MP makro; depan 13 MP",
-             "Baterai": "5.000 mAh, fast charging 25W",
-             "Lainnya": "IP67 tahan cipratan/rendam singkat, 5G, update Samsung panjang" },
-    plus: ["Layar terang & kamera OIS stabil — enak buat kerja lapangan/ngojek", "IP67 dan update software paling panjang di kelasnya", "Performa adem, baterai awet seharian"],
-    minus: ["Charging 25W kalah cepat dari rival", "Bodi plastik, bezel agak tebal"],
-    cocok: "Pilihan aman jangka panjang: kerja lapangan, foto stabil, dipakai 2–3 tahun." },
-  { id: "samsung-a35-5g", name: "Samsung Galaxy A35 5G (bekas)", budget: "Kelas ±Rp2,5 jt (bekas, bisa sedikit di atas)",
-    scores: { kamera: 8.5, baterai: 8.5, performa: 8 },
-    specs: { "Layar": "6,6\" Super AMOLED 120Hz, Full HD+",
-             "Chipset": "Samsung Exynos 1380 (5nm)",
-             "RAM / Storage": "8 GB / 128–256 GB, microSD bisa ditambah",
-             "Kamera": "50 MP OIS + 8 MP ultrawide + 5 MP makro; depan 13 MP",
-             "Baterai": "5.000 mAh, fast charging 25W",
-             "Lainnya": "IP67, bodi kaca belakang, 5G, update Samsung panjang" },
-    plus: ["Kamera 50 MP OIS lebih tajam dari A34", "Bodi kaca terasa lebih premium, IP67", "Update software panjang"],
-    minus: ["Unit bekas bagus bisa di atas kelas budget — sabar cari/COD", "Charging tetap 25W"],
-    cocok: "Yang mau Samsung lebih baru dari A34 dan siap berburu unit bekas mulus." },
-  { id: "redmi-note-13-5g", name: "Redmi Note 13 5G (bekas)", budget: "Kelas ±Rp2,5 jt (bekas)",
-    scores: { kamera: 7.5, baterai: 8.5, performa: 6.5 },
-    specs: { "Layar": "6,67\" AMOLED 120Hz, Full HD+",
-             "Chipset": "MediaTek Dimensity 6080 (6nm) — hemat daya",
-             "RAM / Storage": "8 GB / 256 GB (ada varian 6/128 GB)",
-             "Kamera": "108 MP + 8 MP ultrawide + 2 MP makro; depan 16 MP",
-             "Baterai": "5.000 mAh, fast charging 33W",
-             "Lainnya": "IP54, jack 3,5 mm, IR blaster, 5G" },
-    plus: ["Kamera 108 MP detail bagus di siang hari", "Storage 256 GB lega, baterai awet", "Ada jack audio & IR blaster"],
-    minus: ["Kamera utama tanpa OIS — video/foto malam lebih goyang", "Update software menengah"],
-    cocok: "Foto detail siang hari + storage lega dengan baterai awet." },
-  { id: "redmi-note-12-pro-5g", name: "Redmi Note 12 Pro 5G (bekas)", budget: "Kelas ±Rp2,5 jt (bekas)",
+  { id: "redmi-note-12-pro-5g", name: "Redmi Note 12 Pro 5G (bekas)", budget: "Budget ±Rp2,5 jt (bekas)",
+    priceShort: "Rp2,25–2,60jt",
+    price: "Rp2,25–2,60jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (median Rp2,50jt, varian 8/256; unit Rp2,25jt kaca layar retak, Rp2,50jt sudah UBL minus lecet/tombol, Rp2,60jt segel hp+cas)",
+    trap: "Pastikan Note 12 Pro 5G, bukan Note 12 base/Pro 4G. Unit termurah di listing ada yang kaca retak / sudah UBL — cek layar & status bootloader.",
     scores: { kamera: 8.5, baterai: 8, performa: 7.5 },
     specs: { "Layar": "6,67\" OLED 120Hz, Full HD+, Dolby Vision",
-             "Chipset": "MediaTek Dimensity 1080 (6nm)",
-             "RAM / Storage": "6–12 GB / 128–256 GB",
+             "Chipset": "MediaTek Dimensity 1080 (6nm) — 5G",
+             "RAM / Storage": "8 GB / 256 GB (varian dominan di listing DIY)",
              "Kamera": "50 MP Sony IMX766 OIS + 8 MP ultrawide + 2 MP makro; depan 16 MP",
              "Baterai": "5.000 mAh, turbo charging 67W",
              "Lainnya": "IP53, speaker stereo, 5G" },
-    plus: ["Sensor kamera IMX766 + OIS, hasil foto malam bagus di kelasnya", "Charging 67W cepat banget", "Layar OLED Dolby Vision enak buat nonton"],
-    minus: ["Model lebih tua — cek umur baterai & sisa update", "IP53 saja, jangan kena hujan deras"],
+    plus: ["Sensor kamera IMX766 + OIS, hasil foto malam bagus di kelasnya", "Charging 67W cepat banget", "Kandidat 5G kamera bagus yang paling realistis di Rp2,5jt di Jogja"],
+    minus: ["Model lebih tua — cek umur baterai & sisa update", "IP53 saja, jangan kena hujan deras", "Unit murah bisa minus kaca retak/UBL — teliti saat COD"],
     cocok: "Fokus kamera + charging super cepat, asal unit bekasnya sehat." },
-  { id: "poco-x5-5g", name: "Poco X5 5G (bekas)", budget: "Kelas ±Rp2,5 jt (bekas, sering di bawah)",
+  { id: "poco-x5-5g", name: "Poco X5 5G (bekas)", budget: "Budget ±Rp2,5 jt (bekas)",
+    priceShort: "Rp1,90–2,80jt",
+    price: "Rp1,90–2,80jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (median Rp2,35jt, listing DIY tipis; 6/128 Rp1,90jt hp+cas+dus lecet, unit Rp2,80jt ada dent/retak — kemahalan, abaikan; 8/256 di Jateng/online ±Rp2,10–2,65jt)",
+    trap: "Pastikan X5 5G, bukan X5 Pro. Varian 6/128 vs 8/256 beda harga — samakan varian saat membandingkan listing.",
     scores: { kamera: 6.5, baterai: 8.5, performa: 6.5 },
     specs: { "Layar": "6,67\" AMOLED 120Hz, Full HD+",
-             "Chipset": "Qualcomm Snapdragon 695 (6nm)",
-             "RAM / Storage": "6–8 GB / 128–256 GB, microSD bisa ditambah",
+             "Chipset": "Qualcomm Snapdragon 695 (6nm) — 5G",
+             "RAM / Storage": "6/128 GB (listing DIY) – 8/256 GB (Jateng/online), microSD bisa ditambah",
              "Kamera": "48 MP + 8 MP ultrawide + 2 MP makro; depan 13 MP",
              "Baterai": "5.000 mAh, fast charging 33W",
              "Lainnya": "IP53, jack 3,5 mm, IR blaster, 5G" },
-    plus: ["Sering dapat di bawah kelas budget", "Baterai awet, layar AMOLED 120Hz", "Ada microSD + jack audio"],
+    plus: ["Paling hemat di daftar ini, tetap AMOLED + 5G", "Baterai awet, layar AMOLED 120Hz", "Ada microSD + jack audio"],
     minus: ["Kamera tanpa OIS, hasil standar", "Snapdragon 695 mulai terasa buat game berat"],
     cocok: "Budget paling hemat tapi tetap AMOLED + 5G buat harian." },
-  { id: "poco-x6-5g", name: "Poco X6 5G (bekas)", budget: "Kelas ±Rp2,5 jt (bekas)",
-    scores: { kamera: 8, baterai: 8.5, performa: 9 },
-    specs: { "Layar": "6,67\" CrystalRes AMOLED 1,5K 120Hz",
-             "Chipset": "Qualcomm Snapdragon 7s Gen 2 (4nm) — paling kencang di daftar ini",
-             "RAM / Storage": "8–12 GB / 256–512 GB",
-             "Kamera": "64 MP OIS + 8 MP ultrawide + 2 MP makro; depan 16 MP",
-             "Baterai": "5.100 mAh, turbo charging 67W",
-             "Lainnya": "IP54, speaker stereo, 5G" },
-    plus: ["Performa game terbaik di kelas budget ini", "Layar 1,5K tajam, charging 67W", "Kamera sudah OIS"],
-    minus: ["Tidak ada microSD & jack 3,5 mm", "Update software menengah"],
-    cocok: "Game & performa mentah, layar tajam buat hiburan." },
-  { id: "infinix-note-40", name: "Infinix Note 40 (bekas)", budget: "Kelas ±Rp2,5 jt (bekas)",
+  { id: "infinix-note-40", name: "Infinix Note 40 base — 4G ⚠️ (bekas)", budget: "Budget ±Rp2,5 jt (bekas) · 4G",
+    priceShort: "Rp2,30–2,40jt",
+    price: "Rp2,30–2,40jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/256 base 4G, unit only/batangan — siapkan cas sendiri)",
+    trap: "Note 40 base = 4G, TANPA 5G. Jangan campur varian: Note 40 Pro (4G) DIY Rp2,55–2,70jt, Note 40 Pro 5G DIY Rp2,95–3,30jt (di atas budget).",
     scores: { kamera: 8.5, baterai: 8.5, performa: 6.5 },
     specs: { "Layar": "6,78\" AMOLED 120Hz, Full HD+",
-             "Chipset": "MediaTek Helio G99 Ultimate (6nm) — 4G saja",
+             "Chipset": "MediaTek Helio G99 Ultimate (6nm) — 4G saja ⚠️",
              "RAM / Storage": "8 GB / 256 GB",
              "Kamera": "108 MP OIS + 2 MP + 2 MP; depan 32 MP",
              "Baterai": "5.000 mAh, 45W kabel + 20W wireless MagCharge",
-             "Lainnya": "IP54, speaker stereo JBL, TANPA 5G" },
+             "Lainnya": "IP54, speaker stereo JBL, TANPA 5G ⚠️" },
     plus: ["Wireless charging di kelas harga ini — langka", "Kamera 108 MP OIS + selfie 32 MP", "Layar besar AMOLED 120Hz"],
-    minus: ["Tidak ada 5G — pertimbangkan umur pakai", "Chipset kalah kencang dari Poco X6/A35"],
-    cocok: "Foto/selfie + fitur charging unik, dan tidak masalah tetap 4G." }
+    minus: ["Tidak ada 5G — pertimbangkan umur pakai", "Listing Jogja umumnya unit only/batangan", "Chipset kalah kencang dari Poco F4/iQOO Z7"],
+    cocok: "Foto/selfie + fitur charging unik, dan tidak masalah tetap 4G." },
+  { id: "poco-f4-5g", name: "Poco F4 5G (bekas)", budget: "Budget ±Rp2,5 jt (bekas)",
+    priceShort: "Rp2,20–2,50jt",
+    price: "Rp2,20–2,50jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/256: Rp2,20jt nego Sleman, Rp2,50jt layar ori AMOLED Sleman; unit Rp1,75jt LCD gantian — abaikan)",
+    trap: "Unit jauh di bawah Rp2,2jt umumnya LCD gantian/batangan — cek layar ori AMOLED & fingerprint. Rilis 2022: cek battery health & sisa update.",
+    scores: { kamera: 8, baterai: 7, performa: 9.5 },
+    specs: { "Layar": "6,67\" AMOLED 120Hz, Full HD+",
+             "Chipset": "Qualcomm Snapdragon 870 (5G) — paling kencang di daftar ini",
+             "RAM / Storage": "8 GB / 256 GB, tanpa microSD",
+             "Kamera": "64 MP OIS + 8 MP ultrawide + 2 MP makro; depan 20 MP",
+             "Baterai": "4.500 mAh, fast charging 67W",
+             "Lainnya": "5G, rilis 2022 — cek battery health" },
+    plus: ["Performa jauh di atas X5/Note 12 Pro, kamera OIS", "Layar AMOLED 120Hz, charging 67W", "Pengganti Poco X6 5G yang realistis di budget Jogja"],
+    minus: ["Baterai 4.500 mAh, paling kecil di daftar ini", "Umur rilis 2022 — cek battery health & update", "Tanpa microSD"],
+    cocok: "Game & performa mentah + kamera OIS, asal baterai unitnya sehat." },
+  { id: "iqoo-z7-5g", name: "iQOO Z7 5G (bekas)", budget: "Budget ±Rp2,5 jt (bekas)",
+    priceShort: "±Rp2,40jt fullset",
+    price: "±Rp2,40jt fullset · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/128 fullset nominus nego, Maguwoharjo; waspada unit Rp1,80jt IMEI belum aktif & varian 12/256 LCD gantian)",
+    trap: "Bedakan Z7 vs Z7x: Z7x (Snapdragon 695, baterai 6.000 mAh 80W, 8/256 unit only Rp2,30–2,50jt) bila storage lebih penting. Cek IMEI aktif & LCD ori.",
+    scores: { kamera: 7.5, baterai: 8.5, performa: 9 },
+    specs: { "Layar": "6,64\" LCD 120Hz, Full HD+ (bukan AMOLED)",
+             "Chipset": "Qualcomm Snapdragon 782G — 5G",
+             "RAM / Storage": "8 GB / 128 GB",
+             "Kamera": "64 MP OIS + 2 MP; depan 16 MP (tanpa ultrawide)",
+             "Baterai": "5.000 mAh, fast charging 120W — tercepat di daftar ini",
+             "Lainnya": "5G, fullset di listing patokan" },
+    plus: ["Performa kencang + cas 120W tercepat di kelasnya", "Kamera utama sudah OIS", "Listing patokan fullset nominus"],
+    minus: ["Layar LCD, bukan AMOLED", "Storage 128 GB, tanpa ultrawide"],
+    cocok: "Performa + charging kilat buat harian/game, tidak masalah layar LCD." },
+  { id: "poco-m6-pro", name: "Poco M6 Pro — 4G ⚠️ (bekas)", budget: "Budget ±Rp2,5 jt (bekas) · 4G",
+    priceShort: "Rp2,40–2,45jt fullset",
+    price: "Rp2,40–2,45jt fullset · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/256 fullset mulus nominus, Bantul/Yogyakarta)",
+    trap: "M6 Pro = 4G saja ⚠️, jangan tertukar Poco M6 5G / Redmi 13. Pastikan fullset sesuai listing patokan.",
+    scores: { kamera: 8, baterai: 8.5, performa: 7 },
+    specs: { "Layar": "6,67\" AMOLED 120Hz, Full HD+",
+             "Chipset": "MediaTek Helio G99 Ultra — 4G saja ⚠️",
+             "RAM / Storage": "8 GB / 256 GB",
+             "Kamera": "64 MP OIS + 8 MP ultrawide + 2 MP makro; depan 16 MP",
+             "Baterai": "5.000 mAh, fast charging 67W",
+             "Lainnya": "TANPA 5G ⚠️, fullset mulus di listing patokan" },
+    plus: ["Kamera OIS + cas 67W + layar AMOLED 120Hz", "Fullset mulus nominus di harga patokan", "Paling sekelas A35 5G di budget ini (kecuali 5G-nya)"],
+    minus: ["4G saja — tidak ada 5G", "Performa Helio G99 Ultra di bawah Poco F4/iQOO Z7"],
+    cocok: "Paket kamera/layar/cas paling lengkap di budget, bila 4G tidak masalah." },
+  { id: "samsung-a15-5g", name: "Samsung Galaxy A15 5G (bekas)", budget: "Budget ±Rp2,5 jt (bekas)",
+    priceShort: "±Rp2,50jt",
+    price: "±Rp2,50jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/256 unit normal, casing belakang baret; unit Rp1,00jt lemot — abaikan, bukan patokan)",
+    trap: "Pastikan A15 5G, bukan A15 4G (Helio G99). Unit jauh di bawah Rp2,5jt curigai minus/lemot — cek performa & IMEI saat COD.",
+    scores: { kamera: 7, baterai: 8, performa: 6.5 },
+    specs: { "Layar": "6,5\" Super AMOLED 90Hz, Full HD+",
+             "Chipset": "MediaTek Dimensity 6100+ — 5G",
+             "RAM / Storage": "8 GB / 256 GB",
+             "Kamera": "50 MP + 5 MP ultrawide + 2 MP; depan 13 MP (tanpa OIS)",
+             "Baterai": "5.000 mAh, fast charging 25W",
+             "Lainnya": "5G, update Samsung panjang, notch di layar" },
+    plus: ["Tetap Samsung + 5G + AMOLED di budget", "Update software Samsung panjang", "Storage 256 GB lega"],
+    minus: ["Performa & kamera di bawah A35 5G (yang di Jogja median Rp3,50jt)", "Cas lambat 25W, layar notch 90Hz"],
+    cocok: "Wajib Samsung + 5G dan dipakai lama, performa bukan prioritas." }
 ];
 var LAPTOP_MODELS = [
-  { id: "thinkpad-t480", name: "Lenovo ThinkPad T480 (bekas)", budget: "Kelas ±Rp3,5 jt (bekas)",
-    scores: { kuliah: 8.5, multitasking: 7, portabilitas: 5.5 },
-    specs: { "CPU": "Intel Core i5-8250U / i7-8550U (gen 8, 4 core)",
-             "RAM": "2 slot DDR4 — bisa upgrade sampai 64 GB",
-             "Storage": "SSD NVMe (cek kapasitas unit, target 256–512 GB)",
-             "Layar": "14\" Full HD IPS (ada varian HD — wajib cek, pilih FHD)",
-             "Bobot": "±1,6–1,75 kg",
-             "Port": "USB-C Thunderbolt 3, 2× USB-A, HDMI, RJ45 LAN, microSD" },
-    plus: ["Paling gampang di-upgrade: RAM 2 slot, SSD gampang diganti", "Keyboard ThinkPad terbaik buat ngetik tugas", "Baterai ganda (internal + eksternal) di banyak unit", "Bodi bisnis bandel, sparepart melimpah"],
-    minus: ["Paling berat & tebal di daftar ini", "Layar standar cenderung redup", "CPU gen 8 — cukup, bukan kencang"],
-    cocok: "Awet bertahun-tahun & upgrade murah untuk kuliah UT." },
-  { id: "thinkpad-t490", name: "Lenovo ThinkPad T490 (bekas)", budget: "Kelas ±Rp3,5 jt (bekas)",
-    scores: { kuliah: 8.5, multitasking: 7, portabilitas: 6.5 },
-    specs: { "CPU": "Intel Core i5-8265U / i7-8565U (gen 8, 4 core)",
-             "RAM": "8 GB soldered + 1 slot — maks ±48 GB",
-             "Storage": "SSD NVMe (target 256–512 GB)",
-             "Layar": "14\" Full HD IPS (cek varian unit)",
-             "Bobot": "±1,46 kg",
-             "Port": "USB-C Thunderbolt 3, 2× USB-A, HDMI, RJ45 LAN, microSD" },
-    plus: ["Lebih tipis & ringan dari T480, tetap bandel", "Masih bisa tambah RAM lewat 1 slot", "Keyboard tetap enak"],
-    minus: ["Baterai tunggal 50 Wh — cek health-nya", "Sebagian RAM soldered"],
-    cocok: "ThinkPad yang lebih ringkas buat dibawa-bawa." },
-  { id: "thinkpad-x390", name: "Lenovo ThinkPad X390 (bekas)", budget: "Kelas ±Rp3,5 jt (bekas)",
+  { id: "thinkpad-x390", name: "Lenovo ThinkPad X390 (bekas)", budget: "Budget ±Rp3,5 jt (bekas, mepet)",
+    priceShort: "Rp3,55–5,00jt",
+    price: "Rp3,55–5,00jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (median base 8/256 Rp3,65jt; unit target Rp3,55jt: Sleman bergaransi & Yogyakarta, nego wajar bisa masuk budget)",
+    trap: "Varian layar HD vs FHD — wajib FHD. RAM soldered (8 GB tidak bisa upgrade; 16 GB ±Rp3,9–4,2jt lebih awet). X390 Yoga 2-in-1 tercampur hasil pencarian; klaim CPU gen 10 perlu verifikasi (X390 umumnya gen 8).",
     scores: { kuliah: 8, multitasking: 7, portabilitas: 8.5 },
-    specs: { "CPU": "Intel Core i5-8265U / i7-8565U (gen 8, 4 core)",
-             "RAM": "8–16 GB soldered — TIDAK bisa upgrade, pilih 16 GB bila ada",
-             "Storage": "SSD NVMe (target 256–512 GB)",
-             "Layar": "13,3\" Full HD IPS",
-             "Bobot": "±1,29 kg — paling ringan di daftar ThinkPad ini",
-             "Port": "USB-C Thunderbolt 3, 2× USB-A, HDMI, microSD (LAN via adapter)" },
-    plus: ["Ringan & ringkas, enak masuk tas tiap hari", "Bodi bisnis kokoh, keyboard enak"],
-    minus: ["RAM soldered — salah pilih kapasitas tidak bisa ditambah", "Tidak ada port LAN bawaan"],
+    specs: { "CPU": "Intel Core i5 gen 8 (mis. i5-8265U, 4 core/8 thread)",
+             "RAM": "8–16 GB soldered — TIDAK bisa upgrade, pilih 16 GB bila selisih kecil",
+             "Storage": "SSD NVMe 256 GB (unit patokan)",
+             "Layar": "13,3\" Full HD (ada varian HD — wajib cek, pilih FHD)",
+             "Bobot": "±1,29 kg — ringkas",
+             "Port": "USB-C, 2× USB-A, HDMI, microSD (LAN via adapter)" },
+    plus: ["Ringan & ringkas, enak masuk tas tiap hari", "Bodi bisnis kokoh, keyboard ThinkPad enak", "Dua listing DIY Rp3,55jt — nego bisa masuk budget"],
+    minus: ["RAM soldered — salah pilih kapasitas tidak bisa ditambah", "Tidak ada port LAN bawaan", "Harga mepet: unit bagus bisa di atas budget"],
     cocok: "Mobilitas tinggi: kuliah UT dari mana saja, asal RAM-nya cukup." },
-  { id: "acer-swift-3-ryzen5", name: "Acer Swift 3 Ryzen 5 (bekas)", budget: "Kelas ±Rp3,5 jt (bekas)",
-    scores: { kuliah: 7.5, multitasking: 9, portabilitas: 9 },
-    specs: { "CPU": "AMD Ryzen 5 4500U / 5500U (cek varian persisnya)",
-             "RAM": "8–16 GB LPDDR4x soldered — tidak bisa upgrade",
-             "Storage": "SSD NVMe 512 GB (umumnya)",
-             "Layar": "14\" Full HD IPS",
-             "Bobot": "±1,2 kg — ringan",
-             "Port": "USB-C, 2× USB-A, HDMI, jack audio (LAN via adapter)" },
-    plus: ["Ryzen 5 paling kencang di daftar ini buat multitasking", "Tipis, ringan, grafis terintegrasi bagus", "SSD 512 GB lega"],
-    minus: ["RAM soldered", "Engsel & bodi lebih ringkih dari ThinkPad/Latitude/EliteBook — cek engsel saat COD"],
-    cocok: "Performa & mobilitas: banyak tab, Zoom, dan tugas sekaligus." },
-  { id: "dell-latitude-5410", name: "Dell Latitude 5410 (bekas)", budget: "Kelas ±Rp3,5 jt (bekas)",
-    scores: { kuliah: 9, multitasking: 8, portabilitas: 6.5 },
-    specs: { "CPU": "Intel Core i5-10210U / i7-10610U (gen 10, 4 core)",
-             "RAM": "2 slot DDR4 — bisa upgrade sampai 64 GB",
-             "Storage": "SSD NVMe (target 256–512 GB)",
-             "Layar": "14\" Full HD IPS (ada varian HD — wajib cek, pilih FHD)",
-             "Bobot": "±1,47 kg",
-             "Port": "USB-C (DisplayPort + charging), 3× USB-A, HDMI, RJ45 LAN, microSD" },
-    plus: ["CPU gen 10 lebih baru dari ThinkPad T480/T490", "RAM 2 slot, gampang upgrade", "Port lengkap termasuk LAN"],
-    minus: ["Keyboard & trackpoint tidak seenak ThinkPad", "Desain bisnis polos"],
-    cocok: "Upgrade-able + CPU lebih muda untuk UT jangka panjang." },
-  { id: "hp-elitebook-840-g6", name: "HP EliteBook 840 G6 (bekas)", budget: "Kelas ±Rp3,5 jt (bekas)",
+  { id: "thinkpad-l480", name: "Lenovo ThinkPad L480 (bekas)", budget: "Budget ±Rp3,5 jt (bekas)",
+    priceShort: "±Rp3,50jt",
+    price: "±Rp3,50jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (Yogyakarta, mulus no minus — spek tidak dirinci di listing, wajib tanya CPU/RAM/SSD/layar; pembanding Rp3,70jt i5 gen 8 8/256, unit Rp2,70jt white spot + casing retak)",
+    trap: "Jebakan utama: varian layar HD & CPU gen 7/i3-8130U (2 core). Wajib cek CPU persis i5 gen 8 + layar FHD sebelum deal.",
+    scores: { kuliah: 8.5, multitasking: 7, portabilitas: 5 },
+    specs: { "CPU": "Intel Core i5-8250U/8350U gen 8 (4 core/8 thread) — verifikasi unit",
+             "RAM": "2 slot SO-DIMM DDR4, maks 32 GB — bisa upgrade",
+             "Storage": "SSD M.2 2280 NVMe (atau 2,5\") — target 256 GB",
+             "Layar": "14\" HD/FHD IPS — pilih yang FHD eksplisit",
+             "Bobot": "Mulai 1,68 kg",
+             "Port": "2× USB-A, 2× USB-C (PD+DP), HDMI, RJ-45 LAN, microSD" },
+    plus: ["Performa setara T480, RAM upgradeable 2 slot", "Port lengkap termasuk LAN", "Masuk budget di listing Jogja"],
+    minus: ["Bodi plastik lebih tebal/berat", "Baterai internal 45Wh (T480 punya baterai eksternal)", "Spek listing patokan tidak dirinci — wajib tanya & cek"],
+    cocok: "Awet & upgrade murah untuk kuliah UT, tidak masalah bodi tebal." },
+  { id: "dell-latitude-7490", name: "Dell Latitude 7490 (bekas)", budget: "Budget ±Rp3,5 jt (bekas)",
+    priceShort: "±Rp3,20jt",
+    price: "±Rp3,20jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (i5-8250U 8/512 layar 14\" FHD, baterai diklaim 7 jam; katalog toko RR Computer Jogja: i5 gen 8 8/256 Rp2,70jt grade B)",
+    trap: "Unit i5-7300U gen 7 (2 core) dijual Rp3,10–3,30jt seharga gen 8 — cek CPU persis. RJ-45 via dongle di sebagian varian, cek unit.",
     scores: { kuliah: 8.5, multitasking: 7, portabilitas: 6.5 },
-    specs: { "CPU": "Intel Core i5-8265U / i7-8565U (gen 8, 4 core)",
-             "RAM": "2 slot DDR4 — bisa upgrade (umumnya sampai 32–64 GB)",
-             "Storage": "SSD NVMe (target 256–512 GB)",
-             "Layar": "14\" Full HD IPS (cek varian, ada yang Sure View privasi)",
-             "Bobot": "±1,48 kg",
-             "Port": "USB-C Thunderbolt 3, 2× USB-A, HDMI, RJ45 LAN, smart card (sebagian unit)" },
-    plus: ["Bodi aluminium premium, terasa solid", "RAM 2 slot, port lengkap", "Speaker & webcam bisnis bagus buat tutorial online"],
-    minus: ["CPU gen 8, setara T490", "Unit ex-kantor bervariasi — cek baterai & layar teliti"],
-    cocok: "Rasa premium + upgrade-able buat kuliah & kerja." }
+    specs: { "CPU": "Intel Core i5-8250U/8350U gen 8 (4 core/8 thread)",
+             "RAM": "2 slot SO-DIMM, maks 32 GB — bisa upgrade",
+             "Storage": "SSD M.2 NVMe 512 GB (unit patokan)",
+             "Layar": "14\" Full HD IPS",
+             "Bobot": "1,41–1,56 kg",
+             "Port": "USB-C Thunderbolt 3 (varian tertentu), HDMI, RJ-45 (via dongle di sebagian varian)" },
+    plus: ["Masuk budget, RAM/SSD upgradeable", "Bodi magnesium premium", "SSD 512 GB di unit patokan, baterai diklaim 7 jam"],
+    minus: ["CPU gen 8 — cukup, bukan kencang", "Baterai internal, cek health-nya"],
+    cocok: "Upgrade-able + bodi premium untuk UT jangka panjang." },
+  { id: "thinkpad-x395", name: "Lenovo ThinkPad X395 Ryzen 5 Pro (bekas)", budget: "Budget ±Rp3,5 jt (bekas)",
+    priceShort: "Rp3,00–3,50jt ⚠️",
+    price: "Rp3,00–3,50jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (⚠️ listing Rp3,00jt jauh di bawah pasar Jogja lain Rp3,996–3,999jt — waspada harga umpan, wajib cek unit langsung; listing lain Rp3,50jt Gunungkidul)",
+    trap: "Harga jauh di bawah pasar = waspada. Varian Ryzen 3 Pro & layar HD adalah jebakan — pastikan Ryzen 5 Pro 3500U + layar FHD IPS.",
+    scores: { kuliah: 7.5, multitasking: 7.5, portabilitas: 8.5 },
+    specs: { "CPU": "AMD Ryzen 5 Pro 3500U (4 core/8 thread) + Radeon Vega 8",
+             "RAM": "8/16 GB soldered — TIDAK bisa upgrade, utamakan 16 GB bila ada",
+             "Storage": "SSD M.2 2280 256 GB (unit patokan)",
+             "Layar": "13,3\" HD/FHD IPS — pilih FHD (unit patokan FHD IPS + fingerprint)",
+             "Bobot": "1,28 kg (FHD non-touch) — paling portabel",
+             "Port": "USB-C, HDMI (cek kelengkapan port unit)" },
+    plus: ["Paling portabel, bodi bisnis kokoh", "Ryzen 5 Pro + Vega 8 setara Swift 3 3500U", "Masuk budget di listing Jogja"],
+    minus: ["RAM soldered — 8 GB tidak bisa ditambah", "Layar 13,3\" lebih kecil", "Listing termurah jauh di bawah pasar — waspada"],
+    cocok: "Mobilitas + grafis terintegrasi bagus, asal unit & harganya terbukti nyata saat COD." },
+  { id: "thinkpad-x280", name: "Lenovo ThinkPad X280 (bekas)", budget: "Budget ±Rp3,5 jt (bekas)",
+    priceShort: "±Rp3,40jt",
+    price: "±Rp3,40jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (Sleman, i5 gen 8 8/256, garansi toko 2 minggu)",
+    trap: "Unit murah Rp2,10–2,20jt umumnya RAM 4 GB/SSD 128 GB — pastikan 8/256. RAM soldered & layar kecil 12,5\".",
+    scores: { kuliah: 7.5, multitasking: 7, portabilitas: 9.5 },
+    specs: { "CPU": "Intel Core i5 gen 8 (4 core) — verifikasi tipe persis unit",
+             "RAM": "8 GB soldered — TIDAK bisa upgrade (unit patokan)",
+             "Storage": "SSD 256 GB (unit patokan)",
+             "Layar": "12,5\" — resolusi tidak dirinci di laporan, cek FHD/HD di unit",
+             "Bobot": "±1,16 kg kelasnya — sangat portabel",
+             "Port": "Cek unit langsung (port tidak dirinci di laporan riset)" },
+    plus: ["Sangat ringan & ringkas, garansi toko 2 minggu di listing patokan", "Masuk budget, listing segar di Sleman"],
+    minus: ["RAM soldered, layar 12,5\" kecil buat multitasking", "Resolusi layar & port wajib diverifikasi di unit"],
+    cocok: "Dibawa ke mana-mana tiap hari, tugas UT ringan–menengah." },
+  { id: "thinkpad-l490", name: "Lenovo ThinkPad L490 FHD (bekas)", budget: "Budget ±Rp3,5 jt (bekas, mepet)",
+    priceShort: "±Rp3,80jt mepet",
+    price: "±Rp3,80jt mepet · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (Yogyakarta, i5-8265U 8/256 layar 14\" FHD, garansi 1 bulan, baterai 2–3 jam; listing lain Rp3,90–3,95jt sebagian layar HD)",
+    trap: "Banyak unit layar HD 1366×768 — ambil yang FHD eksplisit seperti listing patokan. Baterai 2–3 jam: hitung biaya ganti baterai.",
+    scores: { kuliah: 8.5, multitasking: 7, portabilitas: 5 },
+    specs: { "CPU": "Intel Core i5-8265U gen 8 (4 core/8 thread)",
+             "RAM": "2 slot DDR4 — bisa upgrade",
+             "Storage": "SSD NVMe 256 GB (unit patokan)",
+             "Layar": "14\" Full HD (unit patokan; banyak varian HD — wajib cek)",
+             "Bobot": "±1,69 kg",
+             "Port": "USB-C, HDMI, RJ-45 LAN" },
+    plus: ["Layar 14\" FHD eksplisit + garansi 1 bulan di listing patokan", "RAM 2 slot, port lengkap"],
+    minus: ["Harga mepet di atas budget (Rp3,80jt)", "Baterai unit patokan hanya 2–3 jam", "Berat ±1,69 kg"],
+    cocok: "Layar 14\" FHD + upgrade-able, bila budget bisa melar sedikit." }
 ];
 function gadgetModel(list, id) {
   return list.filter(function (m) { return m.id === id; })[0] || null;
@@ -1846,9 +1893,10 @@ function gadgetDetailHTML(model, kindLabel) {
     '<div class="tablewrap mt"><table class="spec-table">' + specRowsHTML(model) + "</table></div>" +
     '<p class="hint mt"><b>✅ Kelebihan:</b> ' + model.plus.map(esc).join(" · ") + "</p>" +
     '<p class="hint"><b>⚠️ Kekurangan:</b> ' + model.minus.map(esc).join(" · ") + "</p>" +
-    '<p class="hint" style="margin-bottom:0"><b>🎯 Cocok untuk:</b> ' + esc(model.cocok) +
-    "<br><b>💰 Harga:</b> patokan " + esc(model.budget.toLowerCase()) +
-    " — cek harga wajar marketplace &amp; COD langsung di Jogja, jangan transfer duluan.</p></div>";
+    '<p class="hint"><b>🎯 Cocok untuk:</b> ' + esc(model.cocok) + "</p>" +
+    '<p class="gadget-price"><b>💰 Harga second Jogja:</b> ' + esc(model.price) + "</p>" +
+    '<p class="hint" style="margin-bottom:0"><b>🪤 Jebakan varian:</b> ' + esc(model.trap) +
+    "<br>Harga listing berubah-ubah — cek ulang saat COD di Jogja, jangan transfer duluan.</p></div>";
 }
 function gadgetCompareHTML(a, b, kindLabel) {
   if (!a && !b) {
@@ -1871,12 +1919,13 @@ function gadgetCompareHTML(a, b, kindLabel) {
   rows += "<tr><th>Kekurangan</th><td>" + a.minus.map(esc).join(" · ") + "</td><td>" +
     b.minus.map(esc).join(" · ") + "</td></tr>";
   rows += "<tr><th>Cocok untuk</th><td>" + esc(a.cocok) + "</td><td>" + esc(b.cocok) + "</td></tr>";
-  rows += "<tr><th>Budget</th><td>" + esc(a.budget) + "</td><td>" + esc(b.budget) + "</td></tr>";
+  rows += "<tr><th>Harga second Jogja</th><td>" + esc(a.price) + "</td><td>" + esc(b.price) + "</td></tr>";
+  rows += "<tr><th>Jebakan varian</th><td>" + esc(a.trap) + "</td><td>" + esc(b.trap) + "</td></tr>";
   return (a.id === b.id
       ? '<p class="note mb">Kamu memilih model yang sama untuk A dan B — ganti salah satu biar perbandingannya terasa.</p>' : "") +
     '<div class="tablewrap"><table class="spec-table compare"><tr><th>Aspek</th><th>' +
     esc(a.name) + "</th><th>" + esc(b.name) + "</th></tr>" + rows + "</table></div>" +
-    '<p class="hint mt" style="margin-bottom:0">Harga bekas tidak ditulis presisi — patokan kelas budget di atas, cek harga &amp; COD di Jogja sebelum deal.</p>';
+    '<p class="hint mt" style="margin-bottom:0">Harga = kisaran listing FB Marketplace Jogja/DIY hasil riset 23 Des 2026. Harga listing berubah-ubah — cek ulang &amp; COD langsung di Jogja sebelum deal.</p>';
 }
 
 /* Kesimpulan DINAMIS dari skor atribut terstruktur tiap model.
@@ -1940,14 +1989,16 @@ function gadgetConclusionHTML(a, b, kind) {
     "<ul>" + lines + "</ul>" +
     '<div class="score-line"><span>Skor akhir ' + esc(a.name) + "</span><b>" + fmtScore(scoreA) + "/10</b></div>" +
     '<div class="score-line"><span>Skor akhir ' + esc(b.name) + "</span><b>" + fmtScore(scoreB) + "/10</b></div>" +
-    '<p class="hint mt" style="margin-bottom:0">Skor dari atribut spek terstruktur (bobot ' +
+    '<div class="score-line"><span>💰 ' + esc(a.name) + "</span><b>" + esc(a.priceShort) + "</b></div>" +
+    '<div class="score-line"><span>💰 ' + esc(b.name) + "</span><b>" + esc(b.priceShort) + "</b></div>" +
+    '<p class="hint mt" style="margin-bottom:0">Harga second Jogja dicek 23 Des 2026 (FB Marketplace DIY) — listing berubah-ubah, cek ulang saat COD. Skor dari atribut spek terstruktur (bobot ' +
     aspects.map(function (x) { return x.label.replace(/^\S+ /, "") + " " + Math.round(x.weight * 100) + "%"; }).join(" · ") +
     "). Kondisi unit bekas tetap penentu akhir — pakai Checklist COD di bawah.</p>";
 }
 function fillGadgetSelect(sel, list, placeholder, value) {
   if (!sel) return;
   sel.innerHTML = '<option value="">' + esc(placeholder) + "</option>" + list.map(function (m) {
-    return '<option value="' + m.id + '">' + esc(m.name) + "</option>";
+    return '<option value="' + m.id + '">' + esc(m.name + " — " + m.priceShort) + "</option>";
   }).join("");
   sel.value = gadgetModel(list, value) ? value : "";
 }
