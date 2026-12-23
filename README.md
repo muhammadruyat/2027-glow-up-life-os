@@ -10,7 +10,7 @@ Bahasa Indonesia, mobile-first, tema dark glassmorphism obsidian.
 
 Tidak ada build step, tetapi aplikasi butuh backend
 (`_worker.js` + database D1) untuk penyimpanan utama — **tanpa login**
-(v9, pilihan pemilik): buka situs langsung masuk aplikasi. Jalankan
+(v10, pilihan pemilik): buka situs langsung masuk aplikasi. Jalankan
 lokal dengan Wrangler Pages:
 
 ```bash
@@ -44,11 +44,11 @@ config production + preview Pages project. Tidak ada secret di repo.
 | `index.html` + `style.css` + `app.js` | Aplikasi SPA (Chart.js via CDN opsional, ada fallback canvas) |
 | `manifest.webmanifest` | Manifest PWA |
 | `icon.svg` | Ikon aplikasi (SVG teks) |
-| `sw.js` | Service worker: cache shell v9, network-first, `/api/*` tidak pernah di-cache |
+| `sw.js` | Service worker: cache shell v10, network-first, `/api/*` tidak pernah di-cache |
 | `_worker.js` | Pages Functions tanpa login: `/api/health`, `GET/PUT /api/state` (satu state bersama di D1) |
 | `wrangler.jsonc` | Konfigurasi Pages + binding D1 `DB` |
 | `migrations/0001_init.sql` | Skema D1 lama (akun, tidak lagi dipakai sejak v9) |
-| `migrations/0002_single_state.sql` | Skema D1 v9: `single_state` (tanpa login) |
+| `migrations/0002_single_state.sql` | Skema D1 (sejak v9): `single_state` (tanpa login) |
 | `.gitignore` | Abaikan file OS/editor & file cadangan export |
 
 ## Fitur
@@ -113,7 +113,17 @@ config production + preview Pages project. Tidak ada secret di repo.
   Ryzen 5, Dell Latitude 5410, HP EliteBook 840 G6 (kelas ±Rp3,5 jt).
   Harga tidak ditulis presisi — cek harga & COD di Jogja. Checklist COD
   tetap, budget target editable sinkron ETA.
-- **Database tanpa login (v9)** — buka situs langsung masuk aplikasi;
+- **Roadmap (v10)** — tab rencana awal Des 2026–Jun 2027 dalam 6 periode
+  (fondasi → HP → Maxim + nabung laptop → gym → laptop UT + ultah 20 →
+  daftar + UKT UT), tampilan spreadsheet/timeline di desktop
+  (Bulan | Keuangan & Target | Diet & Latihan | Skincare | Milestone) dan
+  kartu per bulan di HP; bulan berjalan ditandai "Sekarang", milestone
+  besar (HP, laptop, UKT, berat) berpenanda visual. Tiap bulan bisa
+  expand **Detail checklist**; centangannya tersimpan di database D1
+  (state yang sama, tanpa login) dan tidak mengubah data keuangan.
+  Nominal/tanggal roadmap adalah estimasi hitungan rencana awal — ETA
+  hidup mengikuti nominal nyata di tab Keuangan.
+- **Database tanpa login (sejak v9)** — buka situs langsung masuk aplikasi;
   data utama satu state bersama di Cloudflare D1, dimuat saat dibuka dan
   disinkron debounce tiap `save()`. localStorage hanya cache offline +
   antrean sinkron. Export/Import JSON tetap ada. ⚠️ Tanpa login, siapa

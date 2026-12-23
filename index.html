@@ -10,7 +10,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div id="splash" role="status" aria-label="Memuat 2027 Glow-Up dan Life OS">
@@ -54,6 +54,7 @@ setTimeout(hide,1500);})();
       <div><b>2027 Glow-Up<br>&amp; Life OS</b><br><small>© nadasaurus</small></div>
     </div>
     <button class="nav on" data-nav="dashboard"><span class="ic">🏠</span>Dashboard</button>
+    <button class="nav" data-nav="roadmap"><span class="ic">🗺️</span>Roadmap</button>
     <button class="nav" data-nav="keuangan"><span class="ic">💰</span>Keuangan</button>
     <button class="nav" data-nav="diet"><span class="ic">🥗</span>Diet &amp; AI Food Scan</button>
     <button class="nav" data-nav="gym"><span class="ic">🏋️</span>Gym &amp; Skincare</button>
@@ -133,7 +134,8 @@ setTimeout(hide,1500);})();
         <h3>🚀 Peta Target (ETA Waterfall)</h3>
         <p class="hint" id="dashEtaHint">Saldo + surplus dialokasikan berurutan mengikuti urutan targetmu. Nama &amp; nominal target bisa diedit di tab Keuangan — ETA di sini ikut berubah real-time.</p>
         <div id="dashEta"></div>
-        <div class="btnrow mt"><button class="btn" data-nav="gadget">📱 Detail Gadget &amp; UT</button>
+        <div class="btnrow mt"><button class="btn" data-nav="roadmap">🗺️ Lihat Roadmap</button>
+        <button class="btn" data-nav="gadget">📱 Detail Gadget &amp; UT</button>
         <button class="btn" data-nav="keuangan">💰 Atur Keuangan</button></div>
       </div>
 
@@ -156,6 +158,36 @@ setTimeout(hide,1500);})();
           <button class="btn danger" id="resetBtn">↺ Reset ke 0</button>
         </div>
         <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+    </section>
+
+    <!-- ================= ROADMAP ================= -->
+    <section class="view" id="view-roadmap">
+      <span class="kicker">🗺️ Roadmap · Des 2026 – Jun 2027</span>
+      <h2>Roadmap Glow-Up &amp; Life OS</h2>
+      <p class="lead">Rencana awal per bulan: fondasi di Des 2026, lalu HP → laptop UT → daftar &amp; UKT UT berurutan, sambil diet, latihan, dan skincare jalan terus. Ketuk <b>Detail checklist</b> di tiap bulan untuk membuka daftar langkahnya — centanganmu tersimpan otomatis di database (D1).</p>
+
+      <div class="card hero mb">
+        <span class="pill">🗺️ Des 2026 → Jun 2027 · 6 periode</span>
+        <div class="big">Progress checklist <span class="grad-text" id="roadmapProgressText">0/0</span></div>
+        <div class="bar" style="max-width:520px"><i id="roadmapProgressBar" style="width:0%"></i></div>
+        <p class="muted" style="margin:0">Milestone besar: 📱 HP (Jan 2027) → 💻 laptop UT (Apr 2027) → 🎓 daftar + UKT UT (Mei–Jun 2027), plus ⚖️ berat 66–72 kg di Apr 2027.</p>
+      </div>
+
+      <div class="note blue mb">
+        <b>Catatan jujur:</b> tanggal &amp; nominal di roadmap ini adalah <b>estimasi hitungan rencana awal</b>, bukan janji dan bukan data keuanganmu — data aplikasi tetap apa adanya (mulai dari 0). ETA yang hidup mengikuti saldo + surplus nyata ada di tab <b>Keuangan</b> dan akan terhitung setelah kamu mengisi nominal di sana. Kalau realita bergeser, roadmap ini tetap jadi peta arahnya; sesuaikan langkahnya, bukan menyerah. 💪
+      </div>
+
+      <div class="roadmap-wrap">
+        <div class="roadmap-head" aria-hidden="true">
+          <div>Bulan</div><div>Keuangan &amp; Target</div><div>Diet &amp; Latihan</div><div>Skincare</div><div>Milestone</div>
+        </div>
+        <div id="roadmapList"></div>
+      </div>
+
+      <div class="btnrow mt">
+        <button class="btn" data-nav="keuangan">💰 Isi Nominal &amp; Lihat ETA Hidup</button>
+        <button class="btn" data-nav="pengingat">⏰ Pusat Pengingat</button>
       </div>
     </section>
 
@@ -518,17 +550,18 @@ setTimeout(hide,1500);})();
 
 <!-- Bottom dock (HP) -->
 <nav class="dock" aria-label="Navigasi utama">
-  <button data-nav="dashboard" class="on"><span class="ic">🏠</span>Dashboard</button>
-  <button data-nav="keuangan"><span class="ic">💰</span>Keuangan</button>
-  <button data-nav="diet"><span class="ic">🥗</span>Diet</button>
-  <button data-nav="gym"><span class="ic">🏋️</span>Gym</button>
-  <button data-nav="gadget"><span class="ic">📱</span>Gadget·UT</button>
+  <button data-nav="dashboard" class="on"><span class="ic">🏠</span><span class="dock-label">Home</span></button>
+  <button data-nav="roadmap"><span class="ic">🗺️</span><span class="dock-label">Roadmap</span></button>
+  <button data-nav="keuangan"><span class="ic">💰</span><span class="dock-label">Keuangan</span></button>
+  <button data-nav="diet"><span class="ic">🥗</span><span class="dock-label">Diet</span></button>
+  <button data-nav="gym"><span class="ic">🏋️</span><span class="dock-label">Gym</span></button>
+  <button data-nav="gadget"><span class="ic">📱</span><span class="dock-label">Gadget</span></button>
 </nav>
 
 
 <div id="toasts" aria-live="polite"></div>
 
-<script src="app.js?v=9" defer></script>
+<script src="app.js?v=10" defer></script>
 
 
 

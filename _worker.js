@@ -1,5 +1,5 @@
 /* ============================================================
-   2027 Glow-Up & Life OS — Pages Functions (advanced mode) v9
+   2027 Glow-Up & Life OS — Pages Functions (advanced mode) v10
    TANPA LOGIN (pilihan pemilik): buka situs langsung masuk
    aplikasi. Data utama satu state bersama (single-user) di
    Cloudflare D1 binding "DB" (2027-glow-up-life-os-db).
@@ -13,7 +13,7 @@
    © nadasaurus
    ============================================================ */
 
-const VERSION = 9;
+const VERSION = 10;
 const MAX_STATE_BYTES = 256 * 1024;
 
 const SCHEMA = [

@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v9).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v10).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -131,6 +131,7 @@ function defaultState() {
     ],
     weightLog: [],
     cod: {},
+    roadmap: {}, /* centangan checklist Roadmap: { "2026-12:0": true, ... } */
     gadgetPick: { hp: "", hpA: "", hpB: "", laptop: "", laptopA: "", laptopB: "" },
     reminders: { pagi: true, siang: true, malam: true, eksfo: true },
     lastFired: {},
@@ -213,6 +214,7 @@ function loadState() {
     /* Migrasi v7: Kebutuhan Bahan kini daftar statis saja — buang state
        bahan lama (harga/edit/sinkron v6) agar tidak error & tidak dipakai. */
     if (!s.gadgetPick || typeof s.gadgetPick !== "object") s.gadgetPick = d.gadgetPick;
+    if (!s.roadmap || typeof s.roadmap !== "object" || Array.isArray(s.roadmap)) s.roadmap = {};
     if (!Array.isArray(s.targets) || !s.targets.length) s.targets = d.targets;
     if ("bahan" in s) {
       delete s.bahan;
@@ -334,6 +336,269 @@ function renderDashboard() {
     };
   });
   $("#dashNotifStatus").textContent = notifStatusText();
+}
+
+/* ---------- Roadmap Des 2026 – Jun 2027 (v10) ----------
+   Rencana awal pemilik, ditampilkan apa adanya sebagai peta arah.
+   Nominal/tanggal = estimasi hitungan awal, BUKAN data keuangan:
+   menampilkan roadmap tidak mengubah saldo/nominal apa pun (data
+   tetap 0 sampai diisi di Keuangan). Yang tersimpan ke state/D1
+   hanya centangan checklist (state.roadmap), tanpa login, state
+   yang sama dengan fitur lain. */
+var ROADMAP = [
+  { id: "2026-12", months: ["2026-12"], month: "Des 2026", title: "Fondasi", icon: "🌱",
+    finance: [
+      "Dana awal ±Rp1.269.535 (prorate XL Rp759.535 + sisa iServis Rp510.000)",
+      "Keluar: SIM C Rp250.000 + timbangan SF-400 Rp35.000",
+      "Saldo mulai ±Rp984.535 — fondasi target HP"
+    ],
+    diet: [
+      "Mulai diet masak sendiri + timbang makanan (SF-400)",
+      "Catat kalori/protein/air tiap hari, timbang badan tiap minggu"
+    ],
+    skin: [
+      "Skincare tahap 1: Cetaphil 59 ml, Facetology (sunscreen), Azarine, micellar",
+      "Pengingat skincare aktif: pagi 07.15 · re-apply 12.30 · malam 21.00"
+    ],
+    milestones: [
+      { icon: "🌱", label: "Fondasi dimulai", big: false },
+      { icon: "🪪", label: "SIM C beres", big: false }
+    ],
+    checklist: [
+      "Urus SIM C (anggaran Rp250.000)",
+      "Beli timbangan dapur SF-400 (Rp35.000)",
+      "Beli skincare tahap 1: Cetaphil 59 ml, Facetology, Azarine, micellar",
+      "Mulai masak sendiri + timbang & catat makanan",
+      "Aktifkan pengingat skincare (07.15 / 12.30 / 21.00, eksfoliasi Rab & Min)",
+      "Catat berat badan awal (80+ kg) sebagai titik mulai",
+      "Isi nominal rencana di tab Keuangan biar ETA hidup terhitung"
+    ] },
+  { id: "2027-01", months: ["2027-01"], month: "Jan 2027", title: "HP Tercapai", icon: "📱",
+    finance: [
+      "Gaji XL penuh ±Rp3.175.387",
+      "Surplus ±Rp1.464.280/bln",
+      "Target HP ±Rp2.500.000 tercapai (estimasi) — cek unit & COD di Jogja"
+    ],
+    diet: [
+      "Bodyweight di kost 3×/minggu (push-up, squat, plank, dll)",
+      "Diet 1.750 kkal · protein 115 g · air 3 L tiap hari"
+    ],
+    skin: [
+      "Konsisten tahap 1: cleanser + sunscreen pagi, re-apply 12.30, malam 21.00",
+      "Eksfoliasi Rabu & Minggu malam saja"
+    ],
+    milestones: [
+      { icon: "📱", label: "HP ±Rp2.500.000 tercapai", big: true }
+    ],
+    checklist: [
+      "Gaji XL penuh masuk — catat pakai tombol Catat di Keuangan",
+      "Dana HP ±Rp2.500.000 terkumpul (cek ETA hidup di Keuangan)",
+      "Bandingkan kandidat HP + pakai Checklist COD sebelum deal",
+      "Bodyweight kost 3×/minggu jalan terus",
+      "Diet 1.750 kkal / protein 115 g / air 3 L konsisten",
+      "Skincare tahap 1 tidak bolong, terutama sunscreen"
+    ] },
+  { id: "2027-02", months: ["2027-02"], month: "Feb 2027", title: "Maxim + Nabung Laptop", icon: "🛵",
+    finance: [
+      "Mulai Maxim Date: tambahan ±Rp500.000/bln (top-up awal Rp50.000)",
+      "Surplus naik — alokasi beralih nabung laptop UT",
+      "Sunscreen makin wajib: kerja + ngojek = matahari terus"
+    ],
+    diet: [
+      "Bodyweight kost 3×/minggu lanjut, naikkan repetisi bertahap",
+      "Diet 1.750 kkal · protein 115 g · air 3 L lanjut"
+    ],
+    skin: [
+      "Skincare tahap 2: Cetaphil 500 ml + Elformula (eksfoliasi)",
+      "Re-apply sunscreen 12.30 jangan sampai lupa pas di jalan"
+    ],
+    milestones: [
+      { icon: "🛵", label: "Maxim mulai (+±Rp500.000/bln)", big: false },
+      { icon: "🧴", label: "Skincare tahap 2", big: false }
+    ],
+    checklist: [
+      "Daftar/aktifkan Maxim Date, top-up awal Rp50.000",
+      "Catat pemasukan Maxim di Keuangan tiap cair",
+      "Beli Cetaphil 500 ml + Elformula (tahap 2)",
+      "Nabung laptop jalan — pantau ETA waterfall",
+      "Bodyweight 3×/minggu + diet konsisten"
+    ] },
+  { id: "2027-03", months: ["2027-03"], month: "Mar 2027", title: "Mulai Gym", icon: "🏋️",
+    finance: [
+      "Mulai gym ±Rp150.000/bln (masuk pengeluaran bulanan)",
+      "Maxim + gaji XL: surplus tetap diarahkan ke laptop UT"
+    ],
+    diet: [
+      "Gym 3×/minggu: upper / lower / full body",
+      "Berat turun konsisten — catat tiap minggu, foto progress tiap bulan",
+      "Protein 115 g dijaga biar otot tidak ikut turun"
+    ],
+    skin: [
+      "Rutinitas tahap 2 konsisten; cuci muka setelah gym/keringatan",
+      "Sunscreen pagi + re-apply 12.30 tetap wajib"
+    ],
+    milestones: [
+      { icon: "🏋️", label: "Gym dimulai (3×/minggu)", big: false },
+      { icon: "⚖️", label: "Berat turun konsisten", big: false }
+    ],
+    checklist: [
+      "Daftar gym (±Rp150.000/bln), catat di pengeluaran Keuangan",
+      "Jadwal gym 3×/minggu: upper / lower / full body",
+      "Teknik gerakan dasar benar dulu, beban naik bertahap",
+      "Timbang badan tiap minggu — tren turun konsisten",
+      "Tabungan laptop tetap jalan di tengah biaya gym"
+    ] },
+  { id: "2027-04", months: ["2027-04"], month: "Apr 2027", title: "Laptop UT + Ultah 20", icon: "💻",
+    finance: [
+      "Target laptop UT ±Rp3.500.000 tercapai (estimasi)",
+      "Bandingkan kandidat laptop + Checklist COD, utamakan RAM/SSD sehat",
+      "Setelah laptop: alokasi beralih ke dana daftar + UKT UT"
+    ],
+    diet: [
+      "Gym 3×/minggu lanjut, beban progresif",
+      "Target berat 66–72 kg (dari 80+ kg) 🎂 ultah ke-20 bulan ini"
+    ],
+    skin: [
+      "Konsisten tahap 2 — kulit harusnya sudah jauh lebih bersih",
+      "Foto progress wajah + badan buat bukti glow-up"
+    ],
+    milestones: [
+      { icon: "💻", label: "Laptop UT ±Rp3.500.000 tercapai", big: true },
+      { icon: "⚖️", label: "Berat 66–72 kg (dari 80+)", big: true },
+      { icon: "🎂", label: "Ultah ke-20", big: false }
+    ],
+    checklist: [
+      "Dana laptop ±Rp3.500.000 terkumpul (cek ETA hidup di Keuangan)",
+      "Bandingkan kandidat laptop + Checklist COD sebelum deal",
+      "Berat menyentuh 66–72 kg — rayakan ultah ke-20 dengan bangga 🎂",
+      "Gym + diet + skincare tetap jalan, jangan kendor setelah milestone",
+      "Mulai fokus nabung dana daftar + UKT UT"
+    ] },
+  { id: "2027-05-06", months: ["2027-05", "2027-06"], month: "Mei–Jun 2027", title: "Daftar UT", icon: "🎓",
+    finance: [
+      "Dana daftar + UKT semester 1 UT ±Rp3.200.000 tercapai (estimasi Jun)",
+      "Daftar UT + registrasi mata kuliah semester 1",
+      "Siapkan dokumen: ijazah, KTP, KK, pas foto (scan digitalnya)"
+    ],
+    diet: [
+      "Gym + diet lanjut menuju berat ideal 60–65 kg",
+      "Jaga protein & tidur — kuliah + kerja + Maxim butuh tenaga"
+    ],
+    skin: [
+      "Maintenance: rutinitas yang sudah jalan, jangan gonta-ganti produk",
+      "Sunscreen tetap nomor satu"
+    ],
+    milestones: [
+      { icon: "🎓", label: "Daftar + UKT UT ±Rp3.200.000 tercapai", big: true },
+      { icon: "⚖️", label: "Menuju berat ideal 60–65 kg", big: true }
+    ],
+    checklist: [
+      "Dana daftar + UKT sem 1 ±Rp3.200.000 terkumpul (estimasi Jun)",
+      "Siapkan & scan dokumen: ijazah, KTP, KK, pas foto",
+      "Daftar UT di situs resmi (ut.ac.id), cek jadwal pendaftaran terbaru",
+      "Registrasi mata kuliah semester 1 + bayar UKT",
+      "Atur jadwal belajar tetap di sela kerja/gym",
+      "Lanjut menuju berat ideal 60–65 kg"
+    ] }
+];
+var roadmapOpen = {}; /* periode yang sedang expand (hanya tampilan, tidak disimpan) */
+function roadmapIsNow(period, now) {
+  now = now || new Date();
+  var ym = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+  return period.months.indexOf(ym) >= 0;
+}
+function roadmapCounts() {
+  var done = 0, total = 0, per = {};
+  ROADMAP.forEach(function (p) {
+    var d = 0;
+    p.checklist.forEach(function (_, i) {
+      total++;
+      if (state.roadmap && state.roadmap[p.id + ":" + i]) { done++; d++; }
+    });
+    per[p.id] = { done: d, total: p.checklist.length };
+  });
+  return { done: done, total: total, per: per };
+}
+function roadmapListHTML(items) {
+  return "<ul class='rm-list'>" + items.map(function (t) {
+    return "<li>" + esc(t) + "</li>";
+  }).join("") + "</ul>";
+}
+function renderRoadmap() {
+  var box = $("#roadmapList");
+  if (!box) return;
+  if (!state.roadmap || typeof state.roadmap !== "object") state.roadmap = {};
+  var counts = roadmapCounts();
+  var nowPeriod = ROADMAP.filter(function (p) { return roadmapIsNow(p); })[0];
+  /* Periode bulan ini terbuka secara default (pertama kali render). */
+  if (nowPeriod && roadmapOpen[nowPeriod.id] === undefined) roadmapOpen[nowPeriod.id] = true;
+  box.innerHTML = ROADMAP.map(function (p) {
+    var isNow = roadmapIsNow(p);
+    var c = counts.per[p.id];
+    var open = !!roadmapOpen[p.id];
+    var complete = c.total > 0 && c.done === c.total;
+    return '<article class="roadmap-row' + (isNow ? " is-now" : "") + (complete ? " is-complete" : "") +
+      '" data-roadmap-period="' + p.id + '">' +
+      '<div class="rm-cell rm-month"><span class="rm-dot" aria-hidden="true">' + p.icon + "</span>" +
+        '<div class="rm-month-name">' + esc(p.month) + "</div>" +
+        '<div class="rm-title">' + esc(p.title) + "</div>" +
+        (isNow ? '<span class="pill green rm-now">● Sekarang</span>' : "") +
+        (complete ? '<span class="pill green">✅ Tuntas</span>' : "") +
+        '<div class="rm-progress" data-rm-progress="' + p.id + '">Checklist ' + c.done + "/" + c.total + "</div>" +
+        '<button type="button" class="btn small rm-toggle" data-rm-toggle="' + p.id +
+          '" aria-expanded="' + (open ? "true" : "false") + '">' +
+          (open ? "▾ Tutup checklist" : "▸ Detail checklist") + "</button></div>" +
+      '<div class="rm-cell"><span class="rm-label">💰 Keuangan &amp; Target</span>' + roadmapListHTML(p.finance) + "</div>" +
+      '<div class="rm-cell"><span class="rm-label">🥗 Diet &amp; Latihan</span>' + roadmapListHTML(p.diet) + "</div>" +
+      '<div class="rm-cell"><span class="rm-label">🧴 Skincare</span>' + roadmapListHTML(p.skin) + "</div>" +
+      '<div class="rm-cell"><span class="rm-label">🏆 Milestone</span><div class="rm-milestones">' +
+        p.milestones.map(function (m) {
+          return '<span class="rm-milestone' + (m.big ? " big" : "") + '">' + m.icon + " " + esc(m.label) + "</span>";
+        }).join("") + "</div></div>" +
+      '<div class="rm-detail" data-rm-detail="' + p.id + '"' + (open ? "" : " hidden") + ">" +
+        '<h3>✅ Checklist ' + esc(p.month) + " — " + esc(p.title) + "</h3>" +
+        '<p class="hint">Centang yang sudah beres — tersimpan otomatis di database (D1), tanpa login. Mencentang tidak mengubah saldo/nominal keuanganmu.</p>' +
+        p.checklist.map(function (item, i) {
+          var key = p.id + ":" + i, on = !!state.roadmap[key];
+          return '<label class="check ' + (on ? "done" : "") + '"><input type="checkbox" data-roadmap-check="' +
+            key + '"' + (on ? " checked" : "") + '><span class="grow name">' + esc(item) + "</span></label>";
+        }).join("") +
+      "</div></article>";
+  }).join("");
+  updateRoadmapProgress();
+  $$("[data-rm-toggle]").forEach(function (btn) {
+    btn.onclick = function () {
+      var id = btn.getAttribute("data-rm-toggle");
+      roadmapOpen[id] = !roadmapOpen[id];
+      var detail = document.querySelector('[data-rm-detail="' + id + '"]');
+      if (detail) detail.hidden = !roadmapOpen[id];
+      btn.setAttribute("aria-expanded", roadmapOpen[id] ? "true" : "false");
+      btn.textContent = roadmapOpen[id] ? "▾ Tutup checklist" : "▸ Detail checklist";
+    };
+  });
+  $$("[data-roadmap-check]").forEach(function (cb) {
+    cb.onchange = function () {
+      var key = cb.getAttribute("data-roadmap-check");
+      if (cb.checked) state.roadmap[key] = true;
+      else delete state.roadmap[key];
+      save(); /* cache offline + sinkron D1 (state yang sama, tanpa login) */
+      var label = cb.closest(".check");
+      if (label) label.classList.toggle("done", cb.checked);
+      updateRoadmapProgress();
+      var periodId = key.split(":")[0];
+      var counts2 = roadmapCounts(), c2 = counts2.per[periodId];
+      var prog = document.querySelector('[data-rm-progress="' + periodId + '"]');
+      if (prog && c2) prog.textContent = "Checklist " + c2.done + "/" + c2.total;
+      var row = document.querySelector('[data-roadmap-period="' + periodId + '"]');
+      if (row && c2) row.classList.toggle("is-complete", c2.total > 0 && c2.done === c2.total);
+    };
+  });
+}
+function updateRoadmapProgress() {
+  var counts = roadmapCounts();
+  var text = $("#roadmapProgressText"), bar = $("#roadmapProgressBar");
+  if (text) text.textContent = counts.done + "/" + counts.total;
+  if (bar) bar.style.width = (counts.total ? counts.done / counts.total * 100 : 0) + "%";
 }
 
 /* ---------- Keuangan ---------- */
@@ -1721,6 +1986,7 @@ function applyServerState(serverState) {
   var s = serverState && typeof serverState === "object" ? serverState : {};
   for (var k in d) if (s[k] === undefined) s[k] = d[k];
   delete s.bahan;
+  if (!s.roadmap || typeof s.roadmap !== "object" || Array.isArray(s.roadmap)) s.roadmap = {};
   s.geminiKey = localKey; /* key tetap lokal perangkat ini */
   state = s;
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
@@ -1797,6 +2063,7 @@ function initData() {
       for (var k in d) if (data[k] === undefined) data[k] = d[k];
       delete data.bahan; /* backup lama: bahan kini daftar statis */
       if (!data.gadgetPick) data.gadgetPick = defaultState().gadgetPick;
+      if (!data.roadmap || typeof data.roadmap !== "object" || Array.isArray(data.roadmap)) data.roadmap = {};
       state = data; ensureToday(); save(); renderAll(); /* save() = sinkron ke database */
       toast("Import berhasil ⬆️", "Data dari file cadangan sudah dimuat.", "🗄️");
     }).catch(function () {
@@ -1867,13 +2134,11 @@ function initSplash() {
 
 /* ---------- Render semua & mulai ---------- */
 function renderAll() {
-  renderDashboard();
-  renderFinance();
-  renderDiet();
-  renderGym();
-  renderGadget();
-  renderReminders();
-  tickReminders();
+  /* Tiap render diisolasi: error satu fitur tidak memblokir sisanya
+     (dan tidak pernah membuat splash stuck — splash dipasang duluan). */
+  [renderDashboard, renderRoadmap, renderFinance, renderDiet,
+   renderGym, renderGadget, renderReminders, tickReminders]
+    .forEach(function (fn) { try { fn(); } catch (e) { if (window.console) console.error(e); } });
 }
 (function init() {
   initSplash(); /* splash dulu: error di bawah tidak boleh membuatnya stuck */

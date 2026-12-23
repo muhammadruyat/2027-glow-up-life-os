@@ -1,5 +1,5 @@
 /* ============================================================
-   2027 Glow-Up & Life OS — redesign v6 · bahan list v7 · dropdown gadget + D1 v8
+   2027 Glow-Up & Life OS — redesign v6 · bahan list v7 · dropdown gadget + D1 v8 · roadmap v10
    Aurora glass, kartu berlapis depth, aksen warna per kategori:
    keuangan emerald · diet amber · gym ungu · skincare pink ·
    gadget biru · dashboard violet · pengingat rose.
@@ -42,6 +42,7 @@ img,canvas,video{max-width:100%}
 #view-gym{--accent:#8b5cf6;--accent2:#c084fc}
 #view-gadget{--accent:#0284c7;--accent2:#38bdf8}
 #view-pengingat{--accent:#f43f5e;--accent2:#fb7185}
+#view-roadmap{--accent:#7c3aed;--accent2:#34d399}
 .card.accent-pink{--accent:#ec4899;--accent2:#f472b6}
 .card.accent-emerald{--accent:#10b981;--accent2:#34d399}
 .card.accent-rose{--accent:#f43f5e;--accent2:#fb7185}
@@ -217,8 +218,9 @@ ul.tight li{margin:4px 0}
   box-shadow:0 24px 50px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.12)}
 .dock button{flex:1;min-width:0;min-height:58px;border:none;background:transparent;border-radius:19px;color:var(--muted);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  font-size:.66rem;font-weight:750;padding:4px 1px;position:relative;transition:background .2s ease,color .2s ease}
-.dock button .ic{font-size:1.3rem;line-height:1}
+  font-size:.6rem;font-weight:750;padding:4px 0;position:relative;transition:background .2s ease,color .2s ease}
+.dock button .ic{font-size:1.18rem;line-height:1}
+.dock .dock-label{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dock button.on{background:linear-gradient(160deg,rgba(139,92,246,.45),rgba(56,189,248,.28));color:#fff;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 10px 22px rgba(99,102,241,.4)}
 .dock button.on::after{content:"";position:absolute;bottom:5px;width:16px;height:3px;border-radius:999px;background:#fff;opacity:.9}
@@ -382,3 +384,62 @@ input[type=email]{width:100%;min-height:48px;padding:11px 14px;border-radius:14p
 .conclusion .score-line{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:.92rem}
 .conclusion .score-line:last-child{border-bottom:none}
 @media(min-width:900px){.compare-layout{grid-template-columns:minmax(0,2fr) minmax(260px,1fr);align-items:start}.conclusion{position:sticky;top:16px}}
+
+/* ---------- v10: Roadmap spreadsheet/timeline ----------
+   Desktop: tabel 5 kolom (Bulan | Keuangan & Target | Diet & Latihan |
+   Skincare | Milestone) dengan garis timeline di kiri.
+   Mobile: kartu per bulan bertumpuk, label kolom tampil di tiap
+   bagian, TANPA overflow horizontal di 390px. */
+.roadmap-wrap{position:relative;min-width:0}
+.roadmap-head{display:none}
+.roadmap-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;
+  padding:18px 16px 16px 34px;margin-bottom:14px;border-radius:var(--radius);
+  border:1px solid var(--line);background:linear-gradient(165deg,var(--card2),var(--card) 55%,rgba(255,255,255,.02));
+  box-shadow:var(--shadow-sm);backdrop-filter:blur(16px);min-width:0;overflow-wrap:anywhere}
+/* Garis timeline vertikal + titik periode */
+.roadmap-row::before{content:"";position:absolute;left:17px;top:0;bottom:-14px;width:3px;border-radius:999px;
+  background:linear-gradient(180deg,var(--accent),var(--accent2));opacity:.55}
+.roadmap-row:last-child::before{bottom:50%}
+.roadmap-row.is-now{border-color:rgba(52,211,153,.65);
+  box-shadow:0 0 0 1px rgba(52,211,153,.45),0 18px 40px rgba(5,150,105,.28),inset 0 1px 0 rgba(255,255,255,.12)}
+.roadmap-row.is-complete{border-color:rgba(52,211,153,.5)}
+.rm-cell{min-width:0}
+.rm-month{position:relative}
+.rm-dot{position:absolute;left:-34px;top:-2px;width:36px;height:36px;border-radius:50%;
+  display:grid;place-items:center;font-size:1.05rem;background:linear-gradient(150deg,#1b2745,#0a101f);
+  border:2px solid var(--accent2);box-shadow:0 0 0 4px rgba(6,10,19,.85),0 8px 20px rgba(0,0,0,.55);z-index:1}
+.is-now .rm-dot{border-color:var(--emerald);box-shadow:0 0 0 4px rgba(6,10,19,.85),0 0 22px rgba(52,211,153,.85)}
+.rm-month-name{font-size:1.18rem;font-weight:850;letter-spacing:-.02em;line-height:1.2}
+.rm-title{color:var(--accent2);font-weight:750;font-size:.92rem;margin:1px 0 7px}
+.rm-month .pill{margin:0 6px 7px 0}
+.rm-progress{color:var(--muted);font-size:.84rem;font-weight:700;margin:2px 0 9px}
+.rm-toggle{min-height:48px}
+.rm-label{display:block;font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--accent2);margin-bottom:5px}
+.rm-list{margin:0;padding-left:17px;color:#d6def2;font-size:.92rem}
+.rm-list li{margin:4px 0;overflow-wrap:anywhere}
+.rm-milestones{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.rm-milestone{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;
+  font-size:.84rem;font-weight:700;background:rgba(255,255,255,.06);border:1px solid var(--line);
+  color:var(--text);overflow-wrap:anywhere;max-width:100%}
+.rm-milestone.big{background:linear-gradient(120deg,rgba(124,58,237,.42),rgba(52,211,153,.32));
+  border:1px solid rgba(52,211,153,.65);box-shadow:0 8px 22px rgba(16,185,129,.28),inset 0 1px 0 rgba(255,255,255,.3);
+  font-weight:850}
+.rm-detail{grid-column:1/-1;border-top:1px dashed var(--line);padding-top:13px;min-width:0}
+.rm-detail[hidden]{display:none}
+.rm-detail h3{margin:0 0 5px;font-size:1rem}
+.rm-detail .hint{color:var(--muted);font-size:.86rem;margin:0 0 8px}
+#view-roadmap .hero{background:linear-gradient(135deg,rgba(109,40,217,.4),rgba(5,150,105,.3) 60%,rgba(14,116,144,.26));
+  border-color:rgba(52,211,153,.45)}
+@media(min-width:900px){
+  .roadmap-head{display:grid;grid-template-columns:168px minmax(0,1.35fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);
+    gap:16px;padding:10px 18px 10px 52px;margin-bottom:10px;border-radius:16px;
+    background:rgba(9,14,26,.8);border:1px solid var(--line);
+    font-size:.74rem;font-weight:850;letter-spacing:.11em;text-transform:uppercase;color:var(--accent2)}
+  .roadmap-row{grid-template-columns:168px minmax(0,1.35fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);
+    gap:16px;padding:18px 18px 16px 52px;align-items:start}
+  .roadmap-row::before{left:24px}
+  .rm-dot{left:-47px}
+  .rm-label{display:none}
+  .rm-list{font-size:.9rem}
+}
