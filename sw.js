@@ -5,7 +5,7 @@
    Pengingat bekerja saat web terbuka / terpasang sebagai PWA. */
 "use strict";
 
-var CACHE = "lifeos2027-shell-v12";
+var CACHE = "lifeos2027-shell-v13";
 var SHELL = ["./", "index.html", "style.css?v=12", "app.js?v=12", "manifest.webmanifest", "icon.svg"];
 
 self.addEventListener("install", function (event) {

@@ -13,7 +13,7 @@
    © nadasaurus
    ============================================================ */
 
-const VERSION = 12;
+const VERSION = 13;
 const MAX_STATE_BYTES = 256 * 1024;
 
 const SCHEMA = [
