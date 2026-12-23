@@ -1,5 +1,5 @@
 /* ============================================================
-   2027 Glow-Up & Life OS — redesign v6
+   2027 Glow-Up & Life OS — redesign v6 · bahan list v7 · dropdown gadget + D1 v8
    Aurora glass, kartu berlapis depth, aksen warna per kategori:
    keuangan emerald · diet amber · gym ungu · skincare pink ·
    gadget biru · dashboard violet · pengingat rose.
@@ -349,19 +349,43 @@ canvas.chart{width:100%;max-width:100%;height:220px;display:block}
   .splash-bar i{width:100%}
 }
 
-/* ---------- Kebutuhan Bahan (Diet) ---------- */
+/* ---------- Kebutuhan Bahan (Diet): daftar saja ---------- */
 #bahanViewSeg button{flex:1 1 17%;min-width:0;font-size:.8rem;padding:8px 2px}
-.bahan-row{display:grid;gap:9px;padding:12px;margin-bottom:10px;border-radius:18px;
-  background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.025));
-  border:1px solid var(--line-soft);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 8px 20px rgba(0,0,0,.3);min-width:0}
-.bahan-row-top{display:flex;align-items:center;gap:9px;min-width:0}
-.bahan-row-top .grow{flex:1;min-width:0}
-.bahan-row-top input{font-weight:700}
-.bahan-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;min-width:0}
-.bahan-grid .field{margin-bottom:0}
-.bahan-qty{display:flex;gap:7px;min-width:0}
-.bahan-qty input[type=number]{flex:1;min-width:0;text-align:right;font-weight:700}
-.bahan-qty input[type=text]{flex:0 0 74px;width:74px;text-align:center}
-.bahan-sub{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0;
-  font-size:.88rem;color:var(--muted)}
-.bahan-sub b{color:var(--text);white-space:nowrap}
+.bahan-item .amt{font-size:.92rem;text-align:right}
+
+/* ---------- v8: gerbang login, dropdown gadget & banding, target editable ---------- */
+input[type=email]{width:100%;min-height:48px;padding:11px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:inherit}
+#authGate{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto;background:rgba(4,8,16,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#authGate[hidden]{display:none}
+.auth-card{width:100%;max-width:440px;margin:auto;padding:26px 22px;border-radius:26px;border:1px solid var(--line);background:linear-gradient(165deg,var(--card2),var(--card) 60%,rgba(255,255,255,.02));box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.auth-card h2{margin:10px 0 8px;font-size:1.45rem;letter-spacing:-.02em}
+.auth-card .hint{color:var(--muted);font-size:.9rem;line-height:1.55}
+.auth-logo{width:56px;height:56px;font-size:1.7rem;display:flex;align-items:center;justify-content:center}
+#authStatus{font-weight:650}
+.gadget-placeholder{border:1.5px dashed var(--line);border-radius:16px;padding:18px 14px;text-align:center;color:var(--muted);margin:0;line-height:1.55}
+.gadget-detail h4{margin:2px 0 4px;font-size:1.12rem;overflow-wrap:anywhere}
+.spec-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.9rem}
+.spec-table th,.spec-table td{padding:9px 8px;border-bottom:1px solid var(--line-soft);vertical-align:top;text-align:left;overflow-wrap:anywhere;word-break:break-word}
+.spec-table th{color:var(--muted);font-weight:700;width:30%}
+.spec-table.compare th:first-child{width:24%}
+.spec-table.compare th:not(:first-child){color:inherit;width:38%}
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.target-row{display:grid;gap:9px;padding:12px;margin-bottom:10px;border-radius:18px;border:1px solid var(--line-soft);background:rgba(4,8,16,.32);min-width:0}
+.target-row-top{display:flex;align-items:center;gap:9px;min-width:0}
+.target-row-top .grow{flex:1;min-width:0}
+.target-row-top input{font-weight:700}
+.target-row-bottom{display:flex;align-items:stretch;gap:9px;min-width:0}
+.target-row-bottom .money-wrap{flex:1;min-width:0}
+.target-row-bottom .money-wrap input{min-height:52px;font-size:1.05rem}
+@media(max-width:420px){.spec-table{font-size:.84rem}.spec-table th,.spec-table td{padding:8px 6px}}
+
+.compare-layout{display:grid;grid-template-columns:1fr;gap:14px;min-width:0}
+.compare-layout>*{min-width:0}
+.conclusion{border:1px solid var(--line);border-radius:18px;padding:16px;background:linear-gradient(165deg,rgba(56,189,248,.14),rgba(4,8,16,.35) 60%);min-width:0;overflow-wrap:anywhere}
+.conclusion h4{margin:0 0 8px;font-size:1.05rem}
+.conclusion .winner{font-size:1.08rem;font-weight:850;line-height:1.35;margin:0 0 8px;overflow-wrap:anywhere}
+.conclusion ul{margin:8px 0;padding-left:18px}
+.conclusion li{margin:5px 0;line-height:1.5}
+.conclusion .score-line{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:.92rem}
+.conclusion .score-line:last-child{border-bottom:none}
+@media(min-width:900px){.compare-layout{grid-template-columns:minmax(0,2fr) minmax(260px,1fr);align-items:start}.conclusion{position:sticky;top:16px}}

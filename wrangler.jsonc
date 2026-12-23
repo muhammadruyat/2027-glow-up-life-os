@@ -1,0 +1,18 @@
+{
+  // 2027 Glow-Up & Life OS — konfigurasi Cloudflare Pages (v8)
+  // Project Git-connected: production branch "main", tanpa build command,
+  // output root (".") sehingga _worker.js ikut ter-deploy sebagai
+  // Pages Functions (advanced mode).
+  // database_id bukan secret. © nadasaurus
+  "name": "2027-glow-up-life-os",
+  "compatibility_date": "2026-12-22",
+  "pages_build_output_dir": ".",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "2027-glow-up-life-os-db",
+      "database_id": "51cb6673-672c-4d17-aed5-3a3f74cdbc2e",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

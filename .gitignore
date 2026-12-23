@@ -9,3 +9,6 @@ node_modules/
 
 # Cadangan data pribadi hasil export — jangan ikut ter-commit
 life-os-2027-backup-*.json
+
+# Wrangler lokal
+.wrangler/

@@ -8,22 +8,18 @@ Bahasa Indonesia, mobile-first, tema dark glassmorphism obsidian.
 
 ## Cara menjalankan lokal
 
-Tidak ada build step. Cukup sajikan folder ini dengan server statis apa pun:
+Tidak ada build step, tetapi sejak v8 aplikasi butuh backend
+(`_worker.js` + database D1) untuk akun & penyimpanan utama. Jalankan
+lokal dengan Wrangler Pages:
 
 ```bash
-# Python
-python3 -m http.server 8000
-# lalu buka http://localhost:8000
+npx wrangler pages dev . --d1 DB=2027-glow-up-life-os-db
+# lalu buka URL localhost yang ditampilkan
 ```
 
-atau
-
-```bash
-npx serve .
-```
-
-Membuka `index.html` langsung lewat `file://` juga bisa untuk fitur utama,
-tetapi service worker/PWA dan notifikasi butuh `http://localhost` atau HTTPS.
+Server statis biasa (`python3 -m http.server`, `file://`) hanya
+menampilkan gerbang login dengan pesan database tidak terjangkau —
+data sengaja tidak dialihkan diam-diam ke localStorage.
 
 ## Deploy ke Cloudflare Pages (via GitHub)
 
@@ -36,8 +32,9 @@ tetapi service worker/PWA dan notifikasi butuh `http://localhost` atau HTTPS.
    - **Build output directory:** `/` (root)
 4. Deploy. Setiap push ke `main` akan ter-deploy otomatis.
 
-Tidak perlu environment variable, database, atau secret apa pun —
-semua data pengguna tersimpan di `localStorage` browser masing-masing.
+Binding database D1 `DB` → `2027-glow-up-life-os-db` dideklarasikan di
+`wrangler.jsonc` (database_id bukan secret) dan terpasang di deployment
+config production + preview Pages project. Tidak ada secret di repo.
 
 ## Struktur file
 
@@ -46,7 +43,10 @@ semua data pengguna tersimpan di `localStorage` browser masing-masing.
 | `index.html` + `style.css` + `app.js` | Aplikasi SPA (Chart.js via CDN opsional, ada fallback canvas) |
 | `manifest.webmanifest` | Manifest PWA |
 | `icon.svg` | Ikon aplikasi (SVG teks) |
-| `sw.js` | Service worker: cache shell, network-first untuk navigasi, klik notifikasi membuka/fokus aplikasi |
+| `sw.js` | Service worker: cache shell v8, network-first, `/api/*` tidak pernah di-cache |
+| `_worker.js` | Pages Functions: `/api/health`, auth email+password (PBKDF2+salt, sesi hash di D1, cookie HttpOnly), `GET/PUT /api/state` |
+| `wrangler.jsonc` | Konfigurasi Pages + binding D1 `DB` |
+| `migrations/0001_init.sql` | Skema D1: `users`, `sessions`, `user_state`, `login_attempts` |
 | `.gitignore` | Abaikan file OS/editor & file cadangan export |
 
 ## Fitur
@@ -67,14 +67,18 @@ semua data pengguna tersimpan di `localStorage` browser masing-masing.
   berubah; nominal Rp0 tidak dicatat (input difokuskan), dobel-tap cepat
   tertahan jeda 900ms. Quick Transaction +/− tetap ada untuk nominal bebas,
   riwayat bisa dihapus.
-- **ETA waterfall berurutan** — HP → Laptop UT → UKT UT (budget editable,
-  mulai dari 0). Kekurangan kumulatif dibagi surplus dan dihitung mengalir
-  dari tanggal hari ini. Saat data masih 0, statusnya "Menunggu data".
-- **Diet & AI Food Scan** — **Kebutuhan Bahan** (sebelum buku resep): 16
-  bahan selaras resep/checklist dengan jumlah per minggu editable, tampilan
-  Minggu 1–4 dan total sebulan (4× mingguan), harga per satuan editable
-  mulai Rp0, estimasi biaya per minggu & sebulan otomatis, tersinkron dua
-  arah dengan harga checklist belanja. Checklist belanja mingguan per
+- **ETA waterfall berurutan** — nama **dan** nominal semua target bisa
+  diedit (termasuk target terakhir diganti tujuan lain; bisa tambah/hapus
+  target, minimal satu). Label Dashboard/Gadget mengikuti nama hasil edit.
+  Kekurangan kumulatif dibagi surplus dan dihitung mengalir dari tanggal
+  hari ini. Saat data masih 0, statusnya "Menunggu data". Saldo awal hanya
+  dihitung sekali — mengedit target tidak mengubah saldo.
+- **Diet & AI Food Scan** — **Kebutuhan Bahan** (sebelum buku resep):
+  daftar sederhana 16 bahan dengan jumlah per minggu dan total sebulan
+  (4× mingguan), tampilan Minggu 1–4 / Sebulan — tanpa harga/edit;
+  pengeluaran belanja dicatat manual di Keuangan (Quick Transaction /
+  tombol − Catat baris Makan / belanja bahan).
+  Checklist belanja mingguan per
   kategori (harga editable, total & progress terbeli), 8 resep dengan filter
   sarapan/siang/malam/camilan, Timbang & Catat (nutrisi proporsional per
   100 g, database bisa diedit), preset 1-klik berbasis gram, log makanan
@@ -93,10 +97,25 @@ semua data pengguna tersimpan di `localStorage` browser masing-masing.
   termuat, fallback canvas sederhana), program 2 fase, checklist skincare
   pagi/siang/malam/eksfoliasi Rabu & Minggu
   (Cetaphil/Facetology/Azarine/Elformula).
-- **Target Gadget & Kuliah UT** — perbandingan HP bekas (Samsung A34 5G &
-  sekelas, tanpa harga pasar spesifik karena harga bekas berubah-ubah),
-  ThinkPad T480/T490 vs Acer Swift 3 Ryzen 5, checklist COD/cek unit,
-  budget editable yang sinkron dengan ETA.
+- **Target Gadget & Kuliah UT** — per kategori ada 2 dropdown
+  (Kandidat A & Kandidat B) untuk HP dan untuk laptop; spek detail
+  (layar/chipset/RAM/storage/kamera/baterai untuk HP;
+  CPU/RAM/storage/layar/bobot/port untuk laptop) + kelebihan/kekurangan/
+  cocok-untuk hanya tampil setelah memilih, tabel berdampingan, dan panel
+  **Kesimpulan** di kanan (mobile: di bawah tabel) yang dinamis mengikuti
+  pasangan terpilih — dihitung dari skor atribut terstruktur (HP:
+  kamera/baterai/performa harian; laptop: kuliah UT/multitasking/
+  portabilitas), bukan teks statis. Kandidat HP: Samsung A34 5G, A35 5G,
+  Redmi Note 13 5G, Redmi Note 12 Pro 5G, Poco X5 5G, Poco X6 5G, Infinix
+  Note 40 (kelas ±Rp2,5 jt). Laptop: ThinkPad T480/T490/X390, Acer Swift 3
+  Ryzen 5, Dell Latitude 5410, HP EliteBook 840 G6 (kelas ±Rp3,5 jt).
+  Harga tidak ditulis presisi — cek harga & COD di Jogja. Checklist COD
+  tetap, budget target editable sinkron ETA.
+- **Akun & database (v8)** — daftar/masuk email+password; data utama di
+  Cloudflare D1 per akun, dimuat saat login dan disinkron debounce tiap
+  `save()`. Tanpa login tampil gerbang login. localStorage hanya cache
+  offline + antrean sinkron. Akun kosong pertama kali mengunggah data
+  lokal perangkat itu (migrasi). Export/Import JSON tetap ada.
 - **Pusat Pengingat Web** — 4 jadwal (skincare pagi 07.15, re-apply
   sunscreen 12.30, rutinitas malam 21.00, eksfoliasi Rabu & Minggu 21.00),
   toggle aktif/nonaktif tersimpan, hitung mundur pengingat berikutnya yang
@@ -116,11 +135,13 @@ notifikasinya lebih andal.
 
 ## Privasi
 
-- Semua data (termasuk Gemini API Key bila diisi) tersimpan hanya di
-  `localStorage` perangkat pengguna.
-- API key hanya dikirim ke Google (`generativelanguage.googleapis.com`)
-  saat pengguna menekan tombol analisis foto.
-- Tidak ada analytics, tidak ada backend, tidak ada akun.
+- Data aplikasi tersimpan di database D1 milik akun pengguna (password
+  di-hash PBKDF2+salt, token sesi disimpan sebagai hash, cookie HttpOnly).
+- Gemini API Key **tidak** ikut ke database — hanya di perangkat pengguna,
+  dan hanya dikirim ke Google (`generativelanguage.googleapis.com`) saat
+  pengguna menekan tombol analisis foto.
+- Tidak ada analytics. Belum ada reset password otomatis — simpan password
+  baik-baik dan rajin Export JSON.
 
 ## Deploy
 

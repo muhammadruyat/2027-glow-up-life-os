@@ -10,7 +10,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <div id="splash" role="status" aria-label="Memuat 2027 Glow-Up dan Life OS">
@@ -59,7 +59,7 @@ setTimeout(hide,1500);})();
     <button class="nav" data-nav="gym"><span class="ic">🏋️</span>Gym &amp; Skincare</button>
     <button class="nav" data-nav="gadget"><span class="ic">📱</span>Target Gadget &amp; Kuliah UT</button>
     <button class="nav" data-nav="pengingat"><span class="ic">⏰</span>Pusat Pengingat</button>
-    <div class="foot">Data tersimpan lokal di perangkat ini (localStorage).<br>© nadasaurus</div>
+    <div class="foot" id="sidebarAccount">Data tersimpan di database akunmu (Cloudflare D1).<br>© nadasaurus</div>
   </aside>
 
   <main class="main">
@@ -131,15 +131,26 @@ setTimeout(hide,1500);})();
 
       <div class="card mt">
         <h3>🚀 Peta Target (ETA Waterfall)</h3>
-        <p class="hint">Saldo + surplus dialokasikan berurutan: HP → Laptop UT → UKT UT. Ubah angka di tab Keuangan, ETA di sini ikut berubah real-time.</p>
+        <p class="hint" id="dashEtaHint">Saldo + surplus dialokasikan berurutan mengikuti urutan targetmu. Nama &amp; nominal target bisa diedit di tab Keuangan — ETA di sini ikut berubah real-time.</p>
         <div id="dashEta"></div>
         <div class="btnrow mt"><button class="btn" data-nav="gadget">📱 Detail Gadget &amp; UT</button>
         <button class="btn" data-nav="keuangan">💰 Atur Keuangan</button></div>
       </div>
 
+      <div class="card mt" id="accountCard">
+        <h3>👤 Akun &amp; Database</h3>
+        <p class="hint" id="accountStatus">Memeriksa status masuk…</p>
+        <div class="btnrow">
+          <button class="btn" id="logoutBtn" hidden>🚪 Keluar</button>
+          <button class="btn" id="syncNowBtn">🔄 Sinkronkan sekarang</button>
+        </div>
+        <p class="hint mt" style="margin-bottom:0">Masuk dengan akun yang sama di HP lain untuk membuka data yang sama. Gemini API key <b>tidak</b> ikut tersimpan di database — key itu hanya tinggal di perangkat ini.</p>
+      </div>
+
       <div class="card mt">
         <h3>🗄️ Data Kamu</h3>
-        <p class="hint">Semua data tersimpan di localStorage browser ini. Export JSON untuk cadangan/pindah perangkat.</p>
+        <p class="hint">Data utama tersimpan di <b>database akunmu (Cloudflare D1)</b> dan tersinkron otomatis tiap ada perubahan. localStorage di perangkat ini hanya cache offline + antrean sinkron — bukan penyimpanan utama. Export JSON tetap tersedia untuk cadangan.</p>
+        <p class="hint" id="syncStatus" role="status">Status sinkron: memeriksa akun…</p>
         <div class="btnrow">
           <button class="btn" id="exportBtn">⬇️ Export JSON</button>
           <button class="btn" id="importBtn">⬆️ Import JSON</button>
@@ -171,7 +182,7 @@ setTimeout(hide,1500);})();
 
         <div class="card">
           <h3>⚡ Quick Transaction</h3>
-          <p class="hint">Untuk uang masuk/keluar <b>di luar</b> baris anggaran di bawah (nominal bebas + catatan sendiri). Untuk gaji/kost/dll yang sudah ada barisnya, cukup tap tombol <b>Catat</b> di baris itu. Keduanya langsung mengubah saldo &amp; ETA dan masuk Riwayat Transaksi.</p>
+          <p class="hint">Untuk uang masuk/keluar <b>di luar</b> baris anggaran di bawah (nominal bebas + catatan sendiri). Habis <b>belanja bahan makanan</b>? Catat manual di sini: pilih <b>－ Pengeluaran</b>, isi total belanjanya, catatan “belanja bahan mingguan”. Untuk gaji/kost/dll yang sudah ada barisnya, cukup tap tombol <b>Catat</b> di baris itu. Keduanya langsung mengubah saldo &amp; ETA dan masuk Riwayat Transaksi.</p>
           <div class="seg mb" role="group" aria-label="Jenis transaksi">
             <button type="button" id="qtIn" class="on">＋ Pemasukan</button>
             <button type="button" id="qtOut">－ Pengeluaran</button>
@@ -180,7 +191,7 @@ setTimeout(hide,1500);})();
             <div class="field"><label class="flabel" for="qtAmount">Nominal</label>
               <div class="money-wrap"><span>Rp</span><input type="number" id="qtAmount" inputmode="numeric" min="0" step="1000" placeholder="50000"></div></div>
             <div class="field"><label class="flabel" for="qtNote">Catatan</label>
-              <input type="text" id="qtNote" placeholder="cth: orderan Maxim ekstra"></div>
+              <input type="text" id="qtNote" placeholder="cth: belanja bahan mingguan"></div>
           </div>
           <button class="btn primary block" id="qtAdd">Catat Transaksi</button>
           <h3 class="mt">🧾 Riwayat Transaksi</h3>
@@ -196,7 +207,7 @@ setTimeout(hide,1500);})();
 
         <div class="card accent-rose">
           <h3>📤 Pengeluaran Bulanan</h3>
-          <p class="hint">Nominal di sini = rencana pengeluaran per bulan. Pas uangnya <b>beneran keluar</b> (bayar kost, beli bensin, dll), tap <b>− Catat</b> di baris itu — saldo turun sebesar nominalnya. Nominal masih Rp0? Isi dulu, Rp0 tidak akan dicatat.</p>
+          <p class="hint">Nominal di sini = rencana pengeluaran per bulan. Pas uangnya <b>beneran keluar</b> (bayar kost, beli bensin, belanja bahan makanan di baris <b>Makan / belanja bahan</b>, dll), tap <b>− Catat</b> di baris itu — saldo turun sebesar nominalnya. Nominal masih Rp0? Isi dulu, Rp0 tidak akan dicatat.</p>
           <div id="expenseList"></div>
           <div class="btnrow mt"><button class="btn small" data-add-row="expense">＋ Tambah pengeluaran</button></div>
         </div>
@@ -204,8 +215,9 @@ setTimeout(hide,1500);})();
 
       <div class="card mt">
         <h3>🎯 Target Berurutan (Waterfall)</h3>
-        <p class="hint">Urutan alokasi: HP dulu, lalu Laptop UT, terakhir UKT UT. Estimasi bulan dihitung dari saldo sekarang + surplus yang mengalir terus (pemasukan harian seperti Maxim membuat target bisa tercapai di tengah bulan).</p>
+        <p class="hint" id="targetHint">Urutan alokasi mengikuti urutan target di bawah. <b>Nama dan nominal tiap target bisa diedit</b> — termasuk target terakhir, boleh diganti tujuan lain apa pun. Estimasi bulan dihitung dari saldo sekarang + surplus yang mengalir terus.</p>
         <div id="targetList"></div>
+        <div class="btnrow mt"><button class="btn small" id="targetAdd">＋ Tambah target</button></div>
       </div>
     </section>
 
@@ -286,7 +298,7 @@ setTimeout(hide,1500);})();
 
       <div class="card mt">
         <h3>🧺 Kebutuhan Bahan</h3>
-        <p class="hint">Semua bahan untuk menu resep &amp; checklist belanja di bawah, dihitung <b>per minggu</b> lalu <b>sebulan = 4 minggu</b>. Jumlah kebutuhan dan harga per satuan bisa diedit — harga mulai <b>Rp0</b>, isi sesuai harga pasar/kota kamu, estimasi biaya langsung terhitung. Harga di sini tersinkron dengan harga di Checklist Belanja Mingguan.</p>
+        <p class="hint">Daftar bahan untuk menu resep di bawah — jumlah <b>per minggu</b>, dan <b>sebulan = 4× mingguan</b>. Habis belanja, catat total pengeluarannya manual di tab <b>Keuangan</b> (Quick Transaction “－ Pengeluaran”, atau tombol <b>− Catat</b> di baris Makan / belanja bahan).</p>
         <div class="seg mb" role="group" aria-label="Tampilan kebutuhan bahan" id="bahanViewSeg">
           <button type="button" data-bahan-view="1" class="on">Minggu 1</button>
           <button type="button" data-bahan-view="2">Minggu 2</button>
@@ -294,13 +306,8 @@ setTimeout(hide,1500);})();
           <button type="button" data-bahan-view="4">Minggu 4</button>
           <button type="button" data-bahan-view="month">Sebulan</button>
         </div>
-        <div class="statgrid mb">
-          <div class="stat"><div class="v" id="bahanCostWeek">Rp0</div><div class="k">Estimasi biaya / minggu</div></div>
-          <div class="stat"><div class="v pos" id="bahanCostMonth">Rp0</div><div class="k">Estimasi biaya / sebulan (4 minggu)</div></div>
-        </div>
         <p class="hint" id="bahanViewNote">Menampilkan kebutuhan Minggu 1.</p>
         <div id="bahanList"></div>
-        <div class="btnrow mt"><button class="btn small" id="bahanAdd">＋ Tambah bahan</button></div>
       </div>
 
       <div class="card mt">
@@ -409,37 +416,47 @@ setTimeout(hide,1500);})();
 
       <div class="card mb">
         <h3>🎯 Budget Target</h3>
+        <p class="hint">Nama &amp; nominal target bisa diedit di sini juga — sinkron dengan tab Keuangan dan Dashboard.</p>
         <div id="gadgetTargets"></div>
       </div>
 
+      <div class="card mb">
+        <h3>📱 Bandingkan HP (kelas budget ±Rp2,5 jt)</h3>
+        <p class="hint">Pilih <b>Kandidat A</b> dan <b>Kandidat B</b> — spek tampil setelah dipilih, lalu panel <b>Kesimpulan</b> di kanan (di HP: di bawah tabel) menyimpulkan mana yang lebih unggul buat <b>kamera, baterai, dan performa harian</b>. Harga bekas berubah per kota &amp; kondisi unit, jadi tidak ditulis harga presisi: patokannya kelas budget target, lalu <b>cek harga wajar &amp; COD langsung di Jogja</b> sebelum deal.</p>
+        <div class="frow">
+          <div class="field"><label class="flabel" for="hpCompareA">Kandidat A — HP</label>
+            <select id="hpCompareA"><option value="">— Pilih Kandidat A —</option></select></div>
+          <div class="field"><label class="flabel" for="hpCompareB">Kandidat B — HP</label>
+            <select id="hpCompareB"><option value="">— Pilih Kandidat B —</option></select></div>
+        </div>
+        <div class="compare-layout">
+          <div id="hpCompare"><p class="gadget-placeholder">👆 Belum ada HP dipilih. Pilih Kandidat A dan B untuk melihat spek berdampingan.</p></div>
+          <aside class="conclusion" id="hpConclusion" aria-label="Kesimpulan perbandingan HP">
+            <h4>🏆 Kesimpulan</h4>
+            <p class="gadget-placeholder">Kesimpulan muncul setelah Kandidat A dan B dipilih.</p>
+          </aside>
+        </div>
+      </div>
+
+      <div class="card mb">
+        <h3>💻 Bandingkan Laptop UT (kelas budget ±Rp3,5 jt)</h3>
+        <p class="hint">Pilih <b>Kandidat A</b> dan <b>Kandidat B</b> — spek tampil setelah dipilih, panel <b>Kesimpulan</b> menyimpulkan mana yang lebih unggul buat <b>kuliah UT, multitasking, dan portabilitas</b>. Patokan kelas budget target ±Rp3,5 jt untuk unit bekas — <b>cek harga &amp; kondisi langsung saat COD di Jogja</b>, jangan transfer duluan.</p>
+        <div class="frow">
+          <div class="field"><label class="flabel" for="laptopCompareA">Kandidat A — Laptop</label>
+            <select id="laptopCompareA"><option value="">— Pilih Kandidat A —</option></select></div>
+          <div class="field"><label class="flabel" for="laptopCompareB">Kandidat B — Laptop</label>
+            <select id="laptopCompareB"><option value="">— Pilih Kandidat B —</option></select></div>
+        </div>
+        <div class="compare-layout">
+          <div id="laptopCompare"><p class="gadget-placeholder">👆 Belum ada laptop dipilih. Pilih Kandidat A dan B untuk melihat spek berdampingan.</p></div>
+          <aside class="conclusion" id="laptopConclusion" aria-label="Kesimpulan perbandingan laptop">
+            <h4>🏆 Kesimpulan</h4>
+            <p class="gadget-placeholder">Kesimpulan muncul setelah Kandidat A dan B dipilih.</p>
+          </aside>
+        </div>
+      </div>
+
       <div class="grid c2">
-        <div class="card">
-          <h3>📱 Perbandingan HP Bekas (kelas ±Rp2,5 jt)</h3>
-          <p class="hint">Harga pasar bekas berubah-ubah per kota &amp; kondisi unit — jadi di sini tidak ditulis harga spesifik. Bandingkan spesifikasi &amp; kondisi, lalu cek harga wajar di marketplace/kota kamu sebelum COD.</p>
-          <div class="tablewrap"><table class="cmp">
-            <tr><th>Aspek</th><th>Samsung A34 5G</th><th>Redmi Note 13 5G</th><th>Poco X5 / X6</th></tr>
-            <tr><td>Layar</td><td>AMOLED 120Hz, terang di luar ruangan</td><td>AMOLED 120Hz</td><td>AMOLED 120Hz</td></tr>
-            <tr><td>Chipset</td><td>Dimensity 1080 — adem, cukup kencang</td><td>Dimensity 6080 — hemat daya</td><td>Snapdragon seri 7 — paling kencang buat game</td></tr>
-            <tr><td>Kamera</td><td>48MP OIS, hasil stabil &amp; natural</td><td>108MP, detail bagus siang hari</td><td>64MP OIS (X6), cukup bagus</td></tr>
-            <tr><td>Baterai</td><td>5000 mAh, awet seharian</td><td>5000 mAh</td><td>5000–5100 mAh, fast charging kencang</td></tr>
-            <tr><td>Update</td><td>Paling panjang di kelasnya (Samsung)</td><td>Menengah</td><td>Menengah</td></tr>
-            <tr><td>Cocok buat</td><td><b>Pilihan aman jangka panjang</b>, layar &amp; kamera stabil buat kerja lapangan</td><td>Foto detail + baterai awet</td><td>Game &amp; performa mentah</td></tr>
-          </table></div>
-          <p class="hint mt">Prioritas buat ngojek &amp; kerja: layar terang (kebaca di bawah matahari), baterai sehat, GPS akurat, dan bodi tahan cipratan. RAM minimal 8GB biar awet 2–3 tahun.</p>
-        </div>
-
-        <div class="card">
-          <h3>💻 Laptop Kuliah UT: ThinkPad vs Acer Swift 3</h3>
-          <div class="tablewrap"><table class="cmp">
-            <tr><th>Aspek</th><th>ThinkPad T480 / T490</th><th>Acer Swift 3 (Ryzen 5)</th></tr>
-            <tr><td>Kelebihan</td><td>Bodi bisnis bandel, keyboard terbaik, RAM &amp; SSD bisa di-upgrade (T480 2 slot RAM), baterai bisa ganda (T480)</td><td>Lebih ringan &amp; tipis, Ryzen 5 lebih kencang untuk multitasking &amp; grafis terintegrasi</td></tr>
-            <tr><td>Kekurangan</td><td>Lebih berat, layar standar cenderung redup, prosesor generasi lebih tua</td><td>RAM sering soldered (tidak bisa upgrade), engsel &amp; bodi lebih ringkih</td></tr>
-            <tr><td>Buat UT</td><td>Sangat cukup: Word, browser, Zoom/tutorial online, e-learning</td><td>Sangat cukup, lebih enak dibawa &amp; lebih cepat</td></tr>
-            <tr><td>Pilih jika</td><td>Mau awet bertahun-tahun, upgrade murah, tidak masalah berat</td><td>Mobilitas tinggi, mau performa &amp; layar lebih baik</td></tr>
-          </table></div>
-          <p class="hint mt">Apa pun pilihannya: minimal RAM 8GB (idealnya 16GB), SSD 256GB+, dan cek kesehatan baterai. Hindari HDD — lemotnya bikin malas belajar.</p>
-        </div>
-
         <div class="card">
           <h3>🤝 Checklist COD / Cek Unit Bekas</h3>
           <div id="codList"></div>
@@ -455,7 +472,7 @@ setTimeout(hide,1500);})();
             <li>Atur jadwal belajar tetap (mis. 1 jam setelah rutinitas malam) — kuliah jarak jauh menang di konsistensi.</li>
             <li>Laptop + kuota stabil adalah “kampus”-mu: prioritaskan keduanya sebelum upgrade lain.</li>
           </ul>
-          <div class="note blue">Urutan waterfall memang disengaja: HP (alat kerja) → Laptop (alat kuliah) → UKT (biaya kuliah). Satu-satu, tuntas, baru lanjut. 💪</div>
+          <div class="note blue" id="waterfallNote">Urutan waterfall mengikuti targetmu di atas. Satu-satu, tuntas, baru lanjut. 💪</div>
         </div>
       </div>
     </section>
@@ -496,7 +513,7 @@ setTimeout(hide,1500);})();
       </div>
     </section>
 
-    <p class="footer-note">2027 Glow-Up &amp; Life OS · © nadasaurus · Data tersimpan lokal di perangkatmu</p>
+    <p class="footer-note">2027 Glow-Up &amp; Life OS · © nadasaurus · Data tersimpan di database akunmu (Cloudflare D1)</p>
   </main>
 </div>
 
@@ -509,9 +526,32 @@ setTimeout(hide,1500);})();
   <button data-nav="gadget"><span class="ic">📱</span>Gadget·UT</button>
 </nav>
 
+
+<!-- Gerbang login: data utama ada di database akun (D1), bukan localStorage -->
+<div id="authGate" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="auth-card">
+    <div class="logo auth-logo" aria-hidden="true">🦕</div>
+    <h2 id="authTitle">2027 Glow-Up <span class="grad-text">&amp; Life OS</span></h2>
+    <p class="hint">Datamu sekarang tersimpan di <b>database akunmu (Cloudflare D1)</b>, bukan cuma di browser ini. Masuk atau daftar dulu — setelah itu data dimuat dari database dan tiap perubahan tersinkron otomatis. localStorage hanya cache offline di perangkat ini.</p>
+    <div class="seg mb" role="group" aria-label="Mode akun">
+      <button type="button" id="authModeLogin" class="on">Masuk</button>
+      <button type="button" id="authModeRegister">Daftar akun baru</button>
+    </div>
+    <form id="authForm" novalidate onsubmit="return false">
+      <div class="field"><label class="flabel" for="authEmail">Email</label>
+        <input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="nama@email.com" required></div>
+      <div class="field"><label class="flabel" for="authPassword">Password</label>
+        <input type="password" id="authPassword" autocomplete="current-password" placeholder="Minimal 8 karakter" required></div>
+      <button class="btn primary block" id="authSubmit" type="submit">Masuk</button>
+    </form>
+    <p class="hint mt" id="authStatus" role="status">Memeriksa sesi…</p>
+    <p class="hint" style="margin-bottom:0">Pertama kali di sini? Ketuk <b>Daftar akun baru</b>, isi email + password (min. 8 karakter), langsung masuk. Kalau akunmu masih kosong dan perangkat ini punya data lama, data itu diunggah ke akunmu. Lupa password? Belum ada reset otomatis — simpan baik-baik, dan rajin Export JSON sebagai cadangan.</p>
+  </div>
+</div>
+
 <div id="toasts" aria-live="polite"></div>
 
-<script src="app.js?v=6" defer></script>
+<script src="app.js?v=8" defer></script>
 
 
 

@@ -1,7 +1,8 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data: localStorage kunci "lifeos2027.v2" (v2 = semua data mulai dari 0)
+   Data utama: database akun Cloudflare D1 via /api/* (v8).
+   localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
 /* ---------- Fungsi murni ETA waterfall (bisa diuji terpisah) ----------
@@ -74,7 +75,7 @@ function defaultState() {
     ],
     expense: [
       { id: uid(), label: "Kost", amount: 0 },
-      { id: uid(), label: "Makan", amount: 0 },
+      { id: uid(), label: "Makan / belanja bahan", amount: 0 },
       { id: uid(), label: "Bensin", amount: 0 },
       { id: uid(), label: "Kuota", amount: 0 },
       { id: uid(), label: "Skincare", amount: 0 },
@@ -114,27 +115,6 @@ function defaultState() {
       { cat: "Bumbu & Lainnya", name: "Minyak goreng 1 L", price: 0, done: false },
       { cat: "Bumbu & Lainnya", name: "Kecap + saus sambal", price: 0, done: false }
     ].map(function (s) { s.id = uid(); return s; }),
-    /* Kebutuhan bahan per minggu, selaras resep & checklist belanja.
-       qty = jumlah per minggu, price = harga per satuan (mulai 0).
-       match = kata kunci penghubung ke item checklist belanja. */
-    bahan: [
-      { name: "Dada ayam", qty: 1, unit: "kg", price: 0, match: "Dada ayam" },
-      { name: "Telur", qty: 1, unit: "papan", price: 0, match: "Telur" },
-      { name: "Tempe", qty: 4, unit: "papan", price: 0, match: "Tempe" },
-      { name: "Tahu", qty: 2, unit: "bungkus", price: 0, match: "Tahu" },
-      { name: "Ikan kembung / tongkol", qty: 0.5, unit: "kg", price: 0, match: "Ikan kembung" },
-      { name: "Beras", qty: 3, unit: "kg", price: 0, match: "Beras" },
-      { name: "Oatmeal", qty: 0.5, unit: "kg", price: 0, match: "Oatmeal" },
-      { name: "Kentang", qty: 1, unit: "kg", price: 0, match: "Kentang" },
-      { name: "Bayam / kangkung", qty: 3, unit: "ikat", price: 0, match: "Bayam" },
-      { name: "Wortel + buncis", qty: 0.5, unit: "kg", price: 0, match: "Wortel" },
-      { name: "Pisang", qty: 1, unit: "sisir", price: 0, match: "Pisang" },
-      { name: "Timun + tomat", qty: 1, unit: "paket", price: 0, match: "Timun" },
-      { name: "Bawang merah + putih", qty: 1, unit: "paket", price: 0, match: "Bawang" },
-      { name: "Cabai + bumbu dapur", qty: 1, unit: "paket", price: 0, match: "Cabai" },
-      { name: "Minyak goreng", qty: 1, unit: "L", price: 0, match: "Minyak goreng" },
-      { name: "Kecap + saus sambal", qty: 1, unit: "paket", price: 0, match: "Kecap" }
-    ].map(function (b) { b.id = uid(); return b; }),
     foods: [
       { id: uid(), name: "Nasi putih matang", kcal: 130, protein: 2.7 },
       { id: uid(), name: "Dada ayam matang", kcal: 165, protein: 31 },
@@ -151,6 +131,7 @@ function defaultState() {
     ],
     weightLog: [],
     cod: {},
+    gadgetPick: { hp: "", hpA: "", hpB: "", laptop: "", laptopA: "", laptopB: "" },
     reminders: { pagi: true, siang: true, malam: true, eksfo: true },
     lastFired: {},
     geminiKey: ""
@@ -229,11 +210,22 @@ function loadState() {
     if (!raw) return defaultState();
     var s = JSON.parse(raw), d = defaultState();
     for (var k in d) if (s[k] === undefined) s[k] = d[k];
+    /* Migrasi v7: Kebutuhan Bahan kini daftar statis saja — buang state
+       bahan lama (harga/edit/sinkron v6) agar tidak error & tidak dipakai. */
+    if (!s.gadgetPick || typeof s.gadgetPick !== "object") s.gadgetPick = d.gadgetPick;
+    if (!Array.isArray(s.targets) || !s.targets.length) s.targets = d.targets;
+    if ("bahan" in s) {
+      delete s.bahan;
+      try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch (e2) {}
+    }
     return s;
   } catch (e) { return defaultState(); }
 }
 function save() {
+  /* Cache offline di perangkat ini + sinkron debounce ke database D1.
+     Penyimpanan utama adalah database akun, bukan localStorage. */
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+  if (typeof scheduleSync === "function") scheduleSync();
 }
 function ensureToday() {
   if (!state.day || state.day.date !== todayStr()) {
@@ -324,6 +316,10 @@ function renderDashboard() {
   var wl = state.weightLog.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   $("#dashWeight").textContent = wl.length ? String(wl[wl.length - 1].kg).replace(".", ",") + " kg" : "0 kg";
   $("#dashEta").innerHTML = eta.map(etaCardHTML).join("");
+  var etaHint = $("#dashEtaHint");
+  if (etaHint) etaHint.textContent = "Saldo + surplus dialokasikan berurutan: " +
+    state.targets.map(function (t) { return t.label; }).join(" → ") +
+    ". Nama & nominal target bisa diedit di tab Keuangan — ETA ikut berubah real-time.";
   var done = 0;
   $("#missionList").innerHTML = state.missions.map(function (m, i) {
     var on = !!state.day.missions[i]; if (on) done++;
@@ -412,15 +408,13 @@ function renderFinance() {
   bindMoneyRows();
   var eta = etaNow();
   $("#targetList").innerHTML = state.targets.map(function (t, i) {
-    return '<div class="rowline" style="align-items:flex-start"><div class="grow">' +
-      '<div class="name">' + t.icon + " " + esc(t.label) + "</div>" +
-      '<div class="bar"><i style="width:' + eta[i].pct.toFixed(1) + '%"></i></div>' +
-      '<div class="meta">Terkumpul ' + rp(eta[i].allocated) + " (" + eta[i].pct.toFixed(0) +
-      "%) · ETA <b>" + esc(eta[i].etaLabel) + "</b></div></div>" +
-      '<div style="width:158px;flex:0 0 158px"><div class="money-wrap"><span>Rp</span>' +
-      '<input type="number" inputmode="numeric" min="0" step="50000" value="' + t.amount +
-      '" data-target-amount="' + t.id + '" aria-label="Budget target"></div></div></div>';
+    return targetRowHTML(t, eta[i]);
   }).join("");
+  var th = $("#targetHint");
+  if (th) th.innerHTML = "Urutan alokasi: <b>" +
+    state.targets.map(function (t) { return esc(t.label); }).join(" → ") +
+    "</b>. Nama dan nominal tiap target bisa diedit — termasuk target terakhir, boleh diganti tujuan lain apa pun. " +
+    "Saldo awal hanya dihitung sekali; ETA berubah mengikuti editmu. Estimasi dari saldo sekarang + surplus yang mengalir terus.";
   bindTargetInputs();
   renderTx();
 }
@@ -453,11 +447,53 @@ function bindMoneyRows() {
     };
   });
 }
+/* Baris target editable (nama + nominal) — dipakai Keuangan & Gadget.
+   Label dashboard/gadget mengikuti nama hasil edit karena semua
+   membaca state.targets yang sama. Aman di 0, saldo awal tidak
+   ikut berubah/dobel saat target diedit. */
+function targetRowHTML(t, e) {
+  return '<div class="target-row"><div class="target-row-top"><span aria-hidden="true">' +
+    esc(t.icon || "🎯") + '</span><div class="grow">' +
+    '<input type="text" value="' + esc(t.label) + '" data-target-label="' + t.id +
+    '" aria-label="Nama target"></div>' +
+    '<button class="delbtn" data-target-del="' + t.id + '" aria-label="Hapus target ' +
+    esc(t.label) + '">🗑</button></div>' +
+    '<div class="bar"><i style="width:' + e.pct.toFixed(1) + '%"></i></div>' +
+    '<div class="meta">Terkumpul ' + rp(e.allocated) + " / " + rp(t.amount) +
+    " (" + e.pct.toFixed(0) + "%)" +
+    (e.needCumulative > 0 ? " · kurang " + rp(e.needCumulative) : "") +
+    " · ETA <b>" + esc(e.etaLabel) + "</b></div>" +
+    '<div class="target-row-bottom"><div class="money-wrap"><span>Rp</span>' +
+    '<input type="number" inputmode="numeric" min="0" step="50000" value="' + (Number(t.amount) || 0) +
+    '" data-target-amount="' + t.id + '" aria-label="Nominal target ' + esc(t.label) + '"></div></div></div>';
+}
 function bindTargetInputs() {
+  $$("[data-target-label]").forEach(function (inp) {
+    inp.onchange = function () {
+      var t = state.targets.filter(function (x) { return x.id === inp.getAttribute("data-target-label"); })[0];
+      if (t) {
+        t.label = inp.value.trim() || t.label;
+        save(); renderAll();
+        toast("Nama target diubah 🎯", "Target sekarang: " + t.label + ". Dashboard & Gadget ikut menyesuaikan.", "🎯");
+      }
+    };
+  });
   $$("[data-target-amount]").forEach(function (inp) {
     inp.onchange = function () {
       var t = state.targets.filter(function (x) { return x.id === inp.getAttribute("data-target-amount"); })[0];
       if (t) { t.amount = Math.max(0, num(inp.value)); save(); renderAll(); }
+    };
+  });
+  $$("[data-target-del]").forEach(function (btn) {
+    btn.onclick = function () {
+      if (state.targets.length <= 1) {
+        toast("Minimal satu target", "Target terakhir tidak bisa dihapus — edit saja nama & nominalnya jadi tujuan lain.", "⚠️");
+        return;
+      }
+      var t = state.targets.filter(function (x) { return x.id === btn.getAttribute("data-target-del"); })[0];
+      if (!confirm("Hapus target \"" + (t ? t.label : "") + "\" dari waterfall?")) return;
+      state.targets = state.targets.filter(function (x) { return x.id !== btn.getAttribute("data-target-del"); });
+      save(); renderAll();
     };
   });
 }
@@ -503,6 +539,12 @@ function initFinance() {
       save(); renderAll();
     };
   });
+  var targetAdd = $("#targetAdd");
+  if (targetAdd) targetAdd.onclick = function () {
+    state.targets.push({ id: uid(), label: "Target baru", icon: "🎯", amount: 0 });
+    save(); renderAll();
+    toast("Target ditambah 🎯", "Edit nama & nominalnya — urutannya paling akhir di waterfall.", "🎯");
+  };
 }
 ;
 "use strict";
@@ -604,77 +646,47 @@ function renderRecipes(filter) {
     };
   });
 }
-/* ---------- Kebutuhan Bahan ----------
-   Jumlah per minggu (editable) x 4 = sebulan. Harga per satuan
-   (mulai Rp0) x jumlah = estimasi biaya. Harga tersinkron dua arah
-   dengan Checklist Belanja: harga checklist = biaya bahan seminggu. */
+/* ---------- Kebutuhan Bahan (daftar saja) ----------
+   List statis 16 bahan: jumlah per minggu, sebulan = 4x mingguan.
+   Tanpa harga, tanpa edit, tanpa sinkron ke checklist belanja. */
+var BAHAN_LIST = [
+  { name: "Dada ayam", qty: 1, unit: "kg" },
+  { name: "Telur", qty: 1, unit: "papan" },
+  { name: "Tempe", qty: 4, unit: "papan" },
+  { name: "Tahu", qty: 2, unit: "bungkus" },
+  { name: "Ikan kembung / tongkol", qty: 0.5, unit: "kg" },
+  { name: "Beras", qty: 3, unit: "kg" },
+  { name: "Oatmeal", qty: 0.5, unit: "kg" },
+  { name: "Kentang", qty: 1, unit: "kg" },
+  { name: "Bayam / kangkung", qty: 3, unit: "ikat" },
+  { name: "Wortel + buncis", qty: 0.5, unit: "kg" },
+  { name: "Pisang", qty: 1, unit: "sisir" },
+  { name: "Timun + tomat", qty: 1, unit: "paket" },
+  { name: "Bawang merah + putih", qty: 1, unit: "paket" },
+  { name: "Cabai + bumbu dapur", qty: 1, unit: "paket" },
+  { name: "Minyak goreng", qty: 1, unit: "L" },
+  { name: "Kecap + saus sambal", qty: 1, unit: "paket" }
+];
 var bahanView = "1"; /* "1".."4" = minggu ke-n, "month" = sebulan */
-function bahanWeekCost(b) { return (Number(b.qty) || 0) * (Number(b.price) || 0); }
-function bahanTotals() {
-  var week = (state.bahan || []).reduce(function (a, b) { return a + bahanWeekCost(b); }, 0);
-  return { week: week, month: week * 4 };
-}
 function fmtQty(n) { return String(Math.round(n * 100) / 100).replace(".", ","); }
-function syncBahanToShopping(b) {
-  if (!b.match) return;
-  var item = state.shopping.filter(function (x) { return x.name.indexOf(b.match) >= 0; })[0];
-  if (item) item.price = Math.round(bahanWeekCost(b));
-}
-function syncShoppingToBahan(item) {
-  var b = (state.bahan || []).filter(function (x) { return x.match && item.name.indexOf(x.match) >= 0; })[0];
-  if (b && Number(b.qty) > 0) b.price = Math.round((Number(item.price) || 0) / Number(b.qty));
-}
 function renderBahan() {
-  if (!Array.isArray(state.bahan)) state.bahan = defaultState().bahan;
   var month = bahanView === "month", mult = month ? 4 : 1;
   $$("#bahanViewSeg [data-bahan-view]").forEach(function (btn) {
     btn.classList.toggle("on", btn.getAttribute("data-bahan-view") === bahanView);
     btn.onclick = function () { bahanView = btn.getAttribute("data-bahan-view"); renderBahan(); };
   });
-  var tot = bahanTotals();
-  $("#bahanCostWeek").textContent = rp(tot.week);
-  $("#bahanCostMonth").textContent = rp(tot.month);
   $("#bahanViewNote").textContent = month
-    ? "Menampilkan total sebulan (4 minggu): jumlah & biaya = 4× kebutuhan seminggu. Edit jumlah/harga di tampilan Minggu 1–4."
-    : "Menampilkan kebutuhan Minggu " + bahanView + " — sama tiap minggu, jadi sebulan tinggal dikali 4. Jumlah & harga bisa diedit langsung.";
-  $("#bahanList").innerHTML = state.bahan.map(function (b) {
-    var qtyShown = (Number(b.qty) || 0) * mult;
-    return '<div class="bahan-row"><div class="bahan-row-top"><div class="grow">' +
-      '<input type="text" value="' + esc(b.name) + '" data-bahan-name="' + b.id + '" aria-label="Nama bahan"></div>' +
-      '<button class="delbtn" data-bahan-del="' + b.id + '" aria-label="Hapus bahan ' + esc(b.name) + '">🗑</button></div>' +
-      '<div class="bahan-grid">' +
-      '<div class="field"><label class="flabel">Jumlah / minggu</label><div class="bahan-qty">' +
-      '<input type="number" inputmode="decimal" min="0" step="0.5" value="' + (Number(b.qty) || 0) +
-      '" data-bahan-qty="' + b.id + '" aria-label="Jumlah ' + esc(b.name) + ' per minggu">' +
-      '<input type="text" value="' + esc(b.unit || "") + '" data-bahan-unit="' + b.id + '" aria-label="Satuan ' + esc(b.name) + '"></div></div>' +
-      '<div class="field"><label class="flabel">Harga per satuan</label><div class="money-wrap"><span>Rp</span>' +
-      '<input type="number" inputmode="numeric" min="0" step="500" value="' + (Number(b.price) || 0) +
-      '" data-bahan-price="' + b.id + '" aria-label="Harga per satuan ' + esc(b.name) + '"></div></div></div>' +
-      '<div class="bahan-sub"><span>Kebutuhan ' + (month ? "sebulan" : "Minggu " + bahanView) + ": <b>" +
-      fmtQty(qtyShown) + " " + esc(b.unit || "") + '</b></span><span>Estimasi: <b>' +
-      rp(bahanWeekCost(b) * mult) + "</b></span></div></div>";
+    ? "Menampilkan total sebulan (4 minggu): jumlah = 4\u00d7 kebutuhan seminggu."
+    : "Menampilkan kebutuhan Minggu " + bahanView + " \u2014 sama tiap minggu, sebulan tinggal dikali 4.";
+  $("#bahanList").innerHTML = BAHAN_LIST.map(function (b) {
+    var shown = fmtQty(b.qty * mult) + " " + b.unit;
+    var other = month
+      ? "per minggu: " + fmtQty(b.qty) + " " + b.unit
+      : "sebulan: " + fmtQty(b.qty * 4) + " " + b.unit;
+    return '<div class="rowline bahan-item"><div class="grow"><div class="name">' + esc(b.name) +
+      '</div><div class="meta">' + other + '</div></div>' +
+      '<div class="amt">' + shown + (month ? " / sebulan" : " / minggu") + "</div></div>";
   }).join("");
-  function bind(attr, fn) {
-    $$("[" + attr + "]").forEach(function (inp) {
-      inp.onchange = function () {
-        var b = state.bahan.filter(function (x) { return x.id === inp.getAttribute(attr); })[0];
-        if (!b) return;
-        fn(b, inp);
-        syncBahanToShopping(b);
-        save(); renderDiet();
-      };
-    });
-  }
-  bind("data-bahan-name", function (b, inp) { b.name = inp.value.trim() || b.name; });
-  bind("data-bahan-qty", function (b, inp) { b.qty = Math.max(0, num(inp.value)); });
-  bind("data-bahan-unit", function (b, inp) { b.unit = inp.value.trim(); });
-  bind("data-bahan-price", function (b, inp) { b.price = Math.max(0, num(inp.value)); });
-  $$("[data-bahan-del]").forEach(function (btn) {
-    btn.onclick = function () {
-      state.bahan = state.bahan.filter(function (x) { return x.id !== btn.getAttribute("data-bahan-del"); });
-      save(); renderDiet();
-    };
-  });
 }
 function renderShopping() {
   var cats = [];
@@ -708,7 +720,7 @@ function renderShopping() {
   $$("[data-shop-price]").forEach(function (inp) {
     inp.onchange = function () {
       var s = state.shopping.filter(function (x) { return x.id === inp.getAttribute("data-shop-price"); })[0];
-      if (s) { s.price = Math.max(0, num(inp.value)); syncShoppingToBahan(s); save(); renderDiet(); }
+      if (s) { s.price = Math.max(0, num(inp.value)); save(); renderShopping(); }
     };
   });
   $$("[data-shop-del]").forEach(function (btn) {
@@ -953,14 +965,6 @@ function initDiet() {
       renderRecipes(recipeFilter);
     };
   });
-  $("#bahanAdd").onclick = function () {
-    var name = prompt("Nama bahan baru:");
-    if (!name) return;
-    var unit = prompt("Satuan (kg / papan / ikat / paket / L):", "kg") || "paket";
-    state.bahan.push({ id: uid(), name: name, qty: 1, unit: unit, price: 0, match: "" });
-    save(); renderDiet();
-    toast("Bahan ditambahkan 🧺", "Atur jumlah per minggu & harga per satuannya di daftar Kebutuhan Bahan.", "🧺");
-  };
   $("#shopAdd").onclick = function () {
     var name = prompt("Nama item belanja baru:");
     if (!name) return;
@@ -982,7 +986,7 @@ function initDiet() {
   $("#geminiKey").onchange = function () {
     state.geminiKey = this.value.trim(); save();
     toast(state.geminiKey ? "API key tersimpan 🔐" : "API key dihapus",
-      state.geminiKey ? "Tersimpan lokal di perangkat ini saja." : "Jalur manual tetap berfungsi penuh.", "🔐");
+      state.geminiKey ? "Hanya di perangkat ini — tidak ikut tersimpan ke database akun." : "Jalur manual tetap berfungsi penuh.", "🔐");
   };
   $("#scanFile").onchange = function () {
     var file = this.files && this.files[0];
@@ -1182,20 +1186,302 @@ function initGym() {
   };
 }
 
-/* ---------- Gadget & UT ---------- */
+/* ---------- Gadget & UT: dropdown + banding (v8) ----------
+   Spek detail HANYA tampil setelah model dipilih dari dropdown.
+   Harga tidak dikarang presisi: patokan kelas budget target
+   (HP ±Rp2,5 jt, laptop ±Rp3,5 jt) + cek harga/COD Jogja. */
+var HP_MODELS = [
+  { id: "samsung-a34-5g", name: "Samsung Galaxy A34 5G (bekas)", budget: "Kelas ±Rp2,5 jt (bekas)",
+    scores: { kamera: 8, baterai: 8.5, performa: 7.5 },
+    specs: { "Layar": "6,6\" Super AMOLED 120Hz, Full HD+, terang buat luar ruangan",
+             "Chipset": "MediaTek Dimensity 1080 (6nm) — adem, cukup kencang",
+             "RAM / Storage": "8 GB / 128–256 GB, microSD bisa ditambah",
+             "Kamera": "48 MP OIS + 8 MP ultrawide + 5 MP makro; depan 13 MP",
+             "Baterai": "5.000 mAh, fast charging 25W",
+             "Lainnya": "IP67 tahan cipratan/rendam singkat, 5G, update Samsung panjang" },
+    plus: ["Layar terang & kamera OIS stabil — enak buat kerja lapangan/ngojek", "IP67 dan update software paling panjang di kelasnya", "Performa adem, baterai awet seharian"],
+    minus: ["Charging 25W kalah cepat dari rival", "Bodi plastik, bezel agak tebal"],
+    cocok: "Pilihan aman jangka panjang: kerja lapangan, foto stabil, dipakai 2–3 tahun." },
+  { id: "samsung-a35-5g", name: "Samsung Galaxy A35 5G (bekas)", budget: "Kelas ±Rp2,5 jt (bekas, bisa sedikit di atas)",
+    scores: { kamera: 8.5, baterai: 8.5, performa: 8 },
+    specs: { "Layar": "6,6\" Super AMOLED 120Hz, Full HD+",
+             "Chipset": "Samsung Exynos 1380 (5nm)",
+             "RAM / Storage": "8 GB / 128–256 GB, microSD bisa ditambah",
+             "Kamera": "50 MP OIS + 8 MP ultrawide + 5 MP makro; depan 13 MP",
+             "Baterai": "5.000 mAh, fast charging 25W",
+             "Lainnya": "IP67, bodi kaca belakang, 5G, update Samsung panjang" },
+    plus: ["Kamera 50 MP OIS lebih tajam dari A34", "Bodi kaca terasa lebih premium, IP67", "Update software panjang"],
+    minus: ["Unit bekas bagus bisa di atas kelas budget — sabar cari/COD", "Charging tetap 25W"],
+    cocok: "Yang mau Samsung lebih baru dari A34 dan siap berburu unit bekas mulus." },
+  { id: "redmi-note-13-5g", name: "Redmi Note 13 5G (bekas)", budget: "Kelas ±Rp2,5 jt (bekas)",
+    scores: { kamera: 7.5, baterai: 8.5, performa: 6.5 },
+    specs: { "Layar": "6,67\" AMOLED 120Hz, Full HD+",
+             "Chipset": "MediaTek Dimensity 6080 (6nm) — hemat daya",
+             "RAM / Storage": "8 GB / 256 GB (ada varian 6/128 GB)",
+             "Kamera": "108 MP + 8 MP ultrawide + 2 MP makro; depan 16 MP",
+             "Baterai": "5.000 mAh, fast charging 33W",
+             "Lainnya": "IP54, jack 3,5 mm, IR blaster, 5G" },
+    plus: ["Kamera 108 MP detail bagus di siang hari", "Storage 256 GB lega, baterai awet", "Ada jack audio & IR blaster"],
+    minus: ["Kamera utama tanpa OIS — video/foto malam lebih goyang", "Update software menengah"],
+    cocok: "Foto detail siang hari + storage lega dengan baterai awet." },
+  { id: "redmi-note-12-pro-5g", name: "Redmi Note 12 Pro 5G (bekas)", budget: "Kelas ±Rp2,5 jt (bekas)",
+    scores: { kamera: 8.5, baterai: 8, performa: 7.5 },
+    specs: { "Layar": "6,67\" OLED 120Hz, Full HD+, Dolby Vision",
+             "Chipset": "MediaTek Dimensity 1080 (6nm)",
+             "RAM / Storage": "6–12 GB / 128–256 GB",
+             "Kamera": "50 MP Sony IMX766 OIS + 8 MP ultrawide + 2 MP makro; depan 16 MP",
+             "Baterai": "5.000 mAh, turbo charging 67W",
+             "Lainnya": "IP53, speaker stereo, 5G" },
+    plus: ["Sensor kamera IMX766 + OIS, hasil foto malam bagus di kelasnya", "Charging 67W cepat banget", "Layar OLED Dolby Vision enak buat nonton"],
+    minus: ["Model lebih tua — cek umur baterai & sisa update", "IP53 saja, jangan kena hujan deras"],
+    cocok: "Fokus kamera + charging super cepat, asal unit bekasnya sehat." },
+  { id: "poco-x5-5g", name: "Poco X5 5G (bekas)", budget: "Kelas ±Rp2,5 jt (bekas, sering di bawah)",
+    scores: { kamera: 6.5, baterai: 8.5, performa: 6.5 },
+    specs: { "Layar": "6,67\" AMOLED 120Hz, Full HD+",
+             "Chipset": "Qualcomm Snapdragon 695 (6nm)",
+             "RAM / Storage": "6–8 GB / 128–256 GB, microSD bisa ditambah",
+             "Kamera": "48 MP + 8 MP ultrawide + 2 MP makro; depan 13 MP",
+             "Baterai": "5.000 mAh, fast charging 33W",
+             "Lainnya": "IP53, jack 3,5 mm, IR blaster, 5G" },
+    plus: ["Sering dapat di bawah kelas budget", "Baterai awet, layar AMOLED 120Hz", "Ada microSD + jack audio"],
+    minus: ["Kamera tanpa OIS, hasil standar", "Snapdragon 695 mulai terasa buat game berat"],
+    cocok: "Budget paling hemat tapi tetap AMOLED + 5G buat harian." },
+  { id: "poco-x6-5g", name: "Poco X6 5G (bekas)", budget: "Kelas ±Rp2,5 jt (bekas)",
+    scores: { kamera: 8, baterai: 8.5, performa: 9 },
+    specs: { "Layar": "6,67\" CrystalRes AMOLED 1,5K 120Hz",
+             "Chipset": "Qualcomm Snapdragon 7s Gen 2 (4nm) — paling kencang di daftar ini",
+             "RAM / Storage": "8–12 GB / 256–512 GB",
+             "Kamera": "64 MP OIS + 8 MP ultrawide + 2 MP makro; depan 16 MP",
+             "Baterai": "5.100 mAh, turbo charging 67W",
+             "Lainnya": "IP54, speaker stereo, 5G" },
+    plus: ["Performa game terbaik di kelas budget ini", "Layar 1,5K tajam, charging 67W", "Kamera sudah OIS"],
+    minus: ["Tidak ada microSD & jack 3,5 mm", "Update software menengah"],
+    cocok: "Game & performa mentah, layar tajam buat hiburan." },
+  { id: "infinix-note-40", name: "Infinix Note 40 (bekas)", budget: "Kelas ±Rp2,5 jt (bekas)",
+    scores: { kamera: 8.5, baterai: 8.5, performa: 6.5 },
+    specs: { "Layar": "6,78\" AMOLED 120Hz, Full HD+",
+             "Chipset": "MediaTek Helio G99 Ultimate (6nm) — 4G saja",
+             "RAM / Storage": "8 GB / 256 GB",
+             "Kamera": "108 MP OIS + 2 MP + 2 MP; depan 32 MP",
+             "Baterai": "5.000 mAh, 45W kabel + 20W wireless MagCharge",
+             "Lainnya": "IP54, speaker stereo JBL, TANPA 5G" },
+    plus: ["Wireless charging di kelas harga ini — langka", "Kamera 108 MP OIS + selfie 32 MP", "Layar besar AMOLED 120Hz"],
+    minus: ["Tidak ada 5G — pertimbangkan umur pakai", "Chipset kalah kencang dari Poco X6/A35"],
+    cocok: "Foto/selfie + fitur charging unik, dan tidak masalah tetap 4G." }
+];
+var LAPTOP_MODELS = [
+  { id: "thinkpad-t480", name: "Lenovo ThinkPad T480 (bekas)", budget: "Kelas ±Rp3,5 jt (bekas)",
+    scores: { kuliah: 8.5, multitasking: 7, portabilitas: 5.5 },
+    specs: { "CPU": "Intel Core i5-8250U / i7-8550U (gen 8, 4 core)",
+             "RAM": "2 slot DDR4 — bisa upgrade sampai 64 GB",
+             "Storage": "SSD NVMe (cek kapasitas unit, target 256–512 GB)",
+             "Layar": "14\" Full HD IPS (ada varian HD — wajib cek, pilih FHD)",
+             "Bobot": "±1,6–1,75 kg",
+             "Port": "USB-C Thunderbolt 3, 2× USB-A, HDMI, RJ45 LAN, microSD" },
+    plus: ["Paling gampang di-upgrade: RAM 2 slot, SSD gampang diganti", "Keyboard ThinkPad terbaik buat ngetik tugas", "Baterai ganda (internal + eksternal) di banyak unit", "Bodi bisnis bandel, sparepart melimpah"],
+    minus: ["Paling berat & tebal di daftar ini", "Layar standar cenderung redup", "CPU gen 8 — cukup, bukan kencang"],
+    cocok: "Awet bertahun-tahun & upgrade murah untuk kuliah UT." },
+  { id: "thinkpad-t490", name: "Lenovo ThinkPad T490 (bekas)", budget: "Kelas ±Rp3,5 jt (bekas)",
+    scores: { kuliah: 8.5, multitasking: 7, portabilitas: 6.5 },
+    specs: { "CPU": "Intel Core i5-8265U / i7-8565U (gen 8, 4 core)",
+             "RAM": "8 GB soldered + 1 slot — maks ±48 GB",
+             "Storage": "SSD NVMe (target 256–512 GB)",
+             "Layar": "14\" Full HD IPS (cek varian unit)",
+             "Bobot": "±1,46 kg",
+             "Port": "USB-C Thunderbolt 3, 2× USB-A, HDMI, RJ45 LAN, microSD" },
+    plus: ["Lebih tipis & ringan dari T480, tetap bandel", "Masih bisa tambah RAM lewat 1 slot", "Keyboard tetap enak"],
+    minus: ["Baterai tunggal 50 Wh — cek health-nya", "Sebagian RAM soldered"],
+    cocok: "ThinkPad yang lebih ringkas buat dibawa-bawa." },
+  { id: "thinkpad-x390", name: "Lenovo ThinkPad X390 (bekas)", budget: "Kelas ±Rp3,5 jt (bekas)",
+    scores: { kuliah: 8, multitasking: 7, portabilitas: 8.5 },
+    specs: { "CPU": "Intel Core i5-8265U / i7-8565U (gen 8, 4 core)",
+             "RAM": "8–16 GB soldered — TIDAK bisa upgrade, pilih 16 GB bila ada",
+             "Storage": "SSD NVMe (target 256–512 GB)",
+             "Layar": "13,3\" Full HD IPS",
+             "Bobot": "±1,29 kg — paling ringan di daftar ThinkPad ini",
+             "Port": "USB-C Thunderbolt 3, 2× USB-A, HDMI, microSD (LAN via adapter)" },
+    plus: ["Ringan & ringkas, enak masuk tas tiap hari", "Bodi bisnis kokoh, keyboard enak"],
+    minus: ["RAM soldered — salah pilih kapasitas tidak bisa ditambah", "Tidak ada port LAN bawaan"],
+    cocok: "Mobilitas tinggi: kuliah UT dari mana saja, asal RAM-nya cukup." },
+  { id: "acer-swift-3-ryzen5", name: "Acer Swift 3 Ryzen 5 (bekas)", budget: "Kelas ±Rp3,5 jt (bekas)",
+    scores: { kuliah: 7.5, multitasking: 9, portabilitas: 9 },
+    specs: { "CPU": "AMD Ryzen 5 4500U / 5500U (cek varian persisnya)",
+             "RAM": "8–16 GB LPDDR4x soldered — tidak bisa upgrade",
+             "Storage": "SSD NVMe 512 GB (umumnya)",
+             "Layar": "14\" Full HD IPS",
+             "Bobot": "±1,2 kg — ringan",
+             "Port": "USB-C, 2× USB-A, HDMI, jack audio (LAN via adapter)" },
+    plus: ["Ryzen 5 paling kencang di daftar ini buat multitasking", "Tipis, ringan, grafis terintegrasi bagus", "SSD 512 GB lega"],
+    minus: ["RAM soldered", "Engsel & bodi lebih ringkih dari ThinkPad/Latitude/EliteBook — cek engsel saat COD"],
+    cocok: "Performa & mobilitas: banyak tab, Zoom, dan tugas sekaligus." },
+  { id: "dell-latitude-5410", name: "Dell Latitude 5410 (bekas)", budget: "Kelas ±Rp3,5 jt (bekas)",
+    scores: { kuliah: 9, multitasking: 8, portabilitas: 6.5 },
+    specs: { "CPU": "Intel Core i5-10210U / i7-10610U (gen 10, 4 core)",
+             "RAM": "2 slot DDR4 — bisa upgrade sampai 64 GB",
+             "Storage": "SSD NVMe (target 256–512 GB)",
+             "Layar": "14\" Full HD IPS (ada varian HD — wajib cek, pilih FHD)",
+             "Bobot": "±1,47 kg",
+             "Port": "USB-C (DisplayPort + charging), 3× USB-A, HDMI, RJ45 LAN, microSD" },
+    plus: ["CPU gen 10 lebih baru dari ThinkPad T480/T490", "RAM 2 slot, gampang upgrade", "Port lengkap termasuk LAN"],
+    minus: ["Keyboard & trackpoint tidak seenak ThinkPad", "Desain bisnis polos"],
+    cocok: "Upgrade-able + CPU lebih muda untuk UT jangka panjang." },
+  { id: "hp-elitebook-840-g6", name: "HP EliteBook 840 G6 (bekas)", budget: "Kelas ±Rp3,5 jt (bekas)",
+    scores: { kuliah: 8.5, multitasking: 7, portabilitas: 6.5 },
+    specs: { "CPU": "Intel Core i5-8265U / i7-8565U (gen 8, 4 core)",
+             "RAM": "2 slot DDR4 — bisa upgrade (umumnya sampai 32–64 GB)",
+             "Storage": "SSD NVMe (target 256–512 GB)",
+             "Layar": "14\" Full HD IPS (cek varian, ada yang Sure View privasi)",
+             "Bobot": "±1,48 kg",
+             "Port": "USB-C Thunderbolt 3, 2× USB-A, HDMI, RJ45 LAN, smart card (sebagian unit)" },
+    plus: ["Bodi aluminium premium, terasa solid", "RAM 2 slot, port lengkap", "Speaker & webcam bisnis bagus buat tutorial online"],
+    minus: ["CPU gen 8, setara T490", "Unit ex-kantor bervariasi — cek baterai & layar teliti"],
+    cocok: "Rasa premium + upgrade-able buat kuliah & kerja." }
+];
+function gadgetModel(list, id) {
+  return list.filter(function (m) { return m.id === id; })[0] || null;
+}
+function specRowsHTML(model) {
+  return Object.keys(model.specs).map(function (k) {
+    return "<tr><th>" + esc(k) + "</th><td>" + esc(model.specs[k]) + "</td></tr>";
+  }).join("");
+}
+function gadgetDetailHTML(model, kindLabel) {
+  if (!model) {
+    return '<p class="gadget-placeholder">👆 Belum ada ' + kindLabel +
+      " dipilih. Pilih model di dropdown untuk melihat spek detailnya.</p>";
+  }
+  return '<div class="gadget-detail"><h4>' + esc(model.name) + '</h4>' +
+    '<span class="pill blue">' + esc(model.budget) + "</span>" +
+    '<div class="tablewrap mt"><table class="spec-table">' + specRowsHTML(model) + "</table></div>" +
+    '<p class="hint mt"><b>✅ Kelebihan:</b> ' + model.plus.map(esc).join(" · ") + "</p>" +
+    '<p class="hint"><b>⚠️ Kekurangan:</b> ' + model.minus.map(esc).join(" · ") + "</p>" +
+    '<p class="hint" style="margin-bottom:0"><b>🎯 Cocok untuk:</b> ' + esc(model.cocok) +
+    "<br><b>💰 Harga:</b> patokan " + esc(model.budget.toLowerCase()) +
+    " — cek harga wajar marketplace &amp; COD langsung di Jogja, jangan transfer duluan.</p></div>";
+}
+function gadgetCompareHTML(a, b, kindLabel) {
+  if (!a && !b) {
+    return '<p class="gadget-placeholder">👆 Belum ada ' + kindLabel +
+      " dipilih. Pilih Kandidat A dan B untuk melihat spek berdampingan.</p>";
+  }
+  if (!a || !b) {
+    var only = a || b;
+    return gadgetDetailHTML(only, kindLabel) +
+      '<p class="note mt">Pilih satu kandidat lagi untuk tabel banding + kesimpulan.</p>';
+  }
+  var keys = Object.keys(a.specs);
+  Object.keys(b.specs).forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
+  var rows = keys.map(function (k) {
+    return "<tr><th>" + esc(k) + "</th><td>" + esc(a.specs[k] || "—") + "</td><td>" +
+      esc(b.specs[k] || "—") + "</td></tr>";
+  }).join("");
+  rows += "<tr><th>Kelebihan</th><td>" + a.plus.map(esc).join(" · ") + "</td><td>" +
+    b.plus.map(esc).join(" · ") + "</td></tr>";
+  rows += "<tr><th>Kekurangan</th><td>" + a.minus.map(esc).join(" · ") + "</td><td>" +
+    b.minus.map(esc).join(" · ") + "</td></tr>";
+  rows += "<tr><th>Cocok untuk</th><td>" + esc(a.cocok) + "</td><td>" + esc(b.cocok) + "</td></tr>";
+  rows += "<tr><th>Budget</th><td>" + esc(a.budget) + "</td><td>" + esc(b.budget) + "</td></tr>";
+  return (a.id === b.id
+      ? '<p class="note mb">Kamu memilih model yang sama untuk A dan B — ganti salah satu biar perbandingannya terasa.</p>' : "") +
+    '<div class="tablewrap"><table class="spec-table compare"><tr><th>Aspek</th><th>' +
+    esc(a.name) + "</th><th>" + esc(b.name) + "</th></tr>" + rows + "</table></div>" +
+    '<p class="hint mt" style="margin-bottom:0">Harga bekas tidak ditulis presisi — patokan kelas budget di atas, cek harga &amp; COD di Jogja sebelum deal.</p>';
+}
+
+/* Kesimpulan DINAMIS dari skor atribut terstruktur tiap model.
+   Ganti pasangan A/B -> skor, pemenang per aspek, dan alasan berubah. */
+var CONCLUSION_ASPECTS = {
+  hp: [
+    { key: "kamera", label: "📸 Kamera", weight: 0.35, spec: "Kamera" },
+    { key: "baterai", label: "🔋 Baterai", weight: 0.35, spec: "Baterai" },
+    { key: "performa", label: "⚡ Performa harian", weight: 0.30, spec: "Chipset" }
+  ],
+  laptop: [
+    { key: "kuliah", label: "🎓 Kuliah UT", weight: 0.40, spec: "RAM" },
+    { key: "multitasking", label: "🧠 Multitasking", weight: 0.35, spec: "CPU" },
+    { key: "portabilitas", label: "🎒 Portabilitas", weight: 0.25, spec: "Bobot" }
+  ]
+};
+function weightedScore(model, aspects) {
+  return aspects.reduce(function (sum, a) {
+    return sum + (Number(model.scores[a.key]) || 0) * a.weight;
+  }, 0);
+}
+function fmtScore(n) { return (Math.round(n * 10) / 10).toString().replace(".", ","); }
+function gadgetConclusionHTML(a, b, kind) {
+  var head = "<h4>🏆 Kesimpulan</h4>";
+  if (!a || !b) {
+    return head + '<p class="gadget-placeholder">Kesimpulan muncul setelah Kandidat A dan B dipilih' +
+      (a || b ? " — satu lagi ya." : ".") + "</p>";
+  }
+  if (a.id === b.id) {
+    return head + '<p class="winner">Model yang sama 🤝</p>' +
+      "<p class=\"hint\" style=\"margin:0\">Kandidat A dan B adalah <b>" + esc(a.name) +
+      "</b> yang sama, jadi tidak ada yang lebih unggul. Ganti salah satu untuk kesimpulan yang berarti.</p>";
+  }
+  var aspects = CONCLUSION_ASPECTS[kind];
+  var scoreA = weightedScore(a, aspects), scoreB = weightedScore(b, aspects);
+  var diff = Math.abs(scoreA - scoreB);
+  var winner = scoreA > scoreB ? a : b;
+  var loser = winner === a ? b : a;
+  var needLabel = kind === "hp"
+    ? "kamera, baterai & performa harianmu"
+    : "kuliah UT, multitasking & portabilitasmu";
+  var lines = aspects.map(function (asp) {
+    var va = Number(a.scores[asp.key]) || 0, vb = Number(b.scores[asp.key]) || 0;
+    var verdict;
+    if (va === vb) verdict = "seri (" + fmtScore(va) + " vs " + fmtScore(vb) + ")";
+    else {
+      var w = va > vb ? a : b;
+      verdict = "<b>" + esc(w.name) + "</b> unggul (" + fmtScore(Math.max(va, vb)) +
+        " vs " + fmtScore(Math.min(va, vb)) + ") — " + esc(w.specs[asp.spec] || "");
+    }
+    return "<li><b>" + asp.label + ":</b> " + verdict + "</li>";
+  }).join("");
+  var verdictText = diff < 0.3
+    ? "Nyaris seimbang untuk " + needLabel + " — pilih berdasarkan aspek yang paling kamu prioritaskan di bawah, plus kondisi unit & harga COD Jogja."
+    : "Untuk " + needLabel + ", <b>" + esc(winner.name) + "</b> lebih unggul dari " +
+      esc(loser.name) + ". " + esc(winner.cocok);
+  return head +
+    '<p class="winner">' + (diff < 0.3 ? "⚖️ Seimbang: " + esc(a.name) + " vs " + esc(b.name)
+                                     : "🏆 " + esc(winner.name)) + "</p>" +
+    '<p class="hint" style="margin:0 0 6px">' + verdictText + "</p>" +
+    "<ul>" + lines + "</ul>" +
+    '<div class="score-line"><span>Skor akhir ' + esc(a.name) + "</span><b>" + fmtScore(scoreA) + "/10</b></div>" +
+    '<div class="score-line"><span>Skor akhir ' + esc(b.name) + "</span><b>" + fmtScore(scoreB) + "/10</b></div>" +
+    '<p class="hint mt" style="margin-bottom:0">Skor dari atribut spek terstruktur (bobot ' +
+    aspects.map(function (x) { return x.label.replace(/^\S+ /, "") + " " + Math.round(x.weight * 100) + "%"; }).join(" · ") +
+    "). Kondisi unit bekas tetap penentu akhir — pakai Checklist COD di bawah.</p>";
+}
+function fillGadgetSelect(sel, list, placeholder, value) {
+  if (!sel) return;
+  sel.innerHTML = '<option value="">' + esc(placeholder) + "</option>" + list.map(function (m) {
+    return '<option value="' + m.id + '">' + esc(m.name) + "</option>";
+  }).join("");
+  sel.value = gadgetModel(list, value) ? value : "";
+}
 function renderGadget() {
   var eta = etaNow();
   $("#gadgetTargets").innerHTML = state.targets.map(function (t, i) {
-    return '<div class="rowline" style="align-items:flex-start"><div class="grow">' +
-      '<div class="name">' + t.icon + " " + esc(t.label) + "</div>" +
-      '<div class="bar"><i style="width:' + eta[i].pct.toFixed(1) + '%"></i></div>' +
-      '<div class="meta">Terkumpul ' + rp(eta[i].allocated) + " / " + rp(t.amount) +
-      " · ETA <b>" + esc(eta[i].etaLabel) + "</b></div></div>" +
-      '<div style="width:158px;flex:0 0 158px"><div class="money-wrap"><span>Rp</span>' +
-      '<input type="number" inputmode="numeric" min="0" step="50000" value="' + t.amount +
-      '" data-target-amount="' + t.id + '" aria-label="Budget target"></div></div></div>';
+    return targetRowHTML(t, eta[i]);
   }).join("");
   bindTargetInputs();
+  var note = $("#waterfallNote");
+  if (note) note.textContent = "Urutan waterfall: " +
+    state.targets.map(function (t) { return t.label; }).join(" → ") +
+    ". Satu-satu, tuntas, baru lanjut. 💪";
+  if (!state.gadgetPick) state.gadgetPick = { hp: "", hpA: "", hpB: "", laptop: "", laptopA: "", laptopB: "" };
+  var pick = state.gadgetPick;
+  fillGadgetSelect($("#hpCompareA"), HP_MODELS, "— Pilih Kandidat A —", pick.hpA);
+  fillGadgetSelect($("#hpCompareB"), HP_MODELS, "— Pilih Kandidat B —", pick.hpB);
+  fillGadgetSelect($("#laptopCompareA"), LAPTOP_MODELS, "— Pilih Kandidat A —", pick.laptopA);
+  fillGadgetSelect($("#laptopCompareB"), LAPTOP_MODELS, "— Pilih Kandidat B —", pick.laptopB);
+  var hpA = gadgetModel(HP_MODELS, pick.hpA), hpB = gadgetModel(HP_MODELS, pick.hpB);
+  var lapA = gadgetModel(LAPTOP_MODELS, pick.laptopA), lapB = gadgetModel(LAPTOP_MODELS, pick.laptopB);
+  $("#hpCompare").innerHTML = gadgetCompareHTML(hpA, hpB, "HP");
+  $("#hpConclusion").innerHTML = gadgetConclusionHTML(hpA, hpB, "hp");
+  $("#laptopCompare").innerHTML = gadgetCompareHTML(lapA, lapB, "laptop");
+  $("#laptopConclusion").innerHTML = gadgetConclusionHTML(lapA, lapB, "laptop");
   $("#codList").innerHTML = COD_ITEMS.map(function (item, i) {
     var on = !!state.cod[i];
     return '<label class="check ' + (on ? "done" : "") + '"><input type="checkbox" data-cod="' + i + '"' +
@@ -1210,6 +1496,17 @@ function renderGadget() {
 }
 function initGadget() {
   $("#codReset").onclick = function () { state.cod = {}; save(); renderGadget(); };
+  [["#hpCompareA", "hpA"], ["#hpCompareB", "hpB"],
+   ["#laptopCompareA", "laptopA"], ["#laptopCompareB", "laptopB"]
+  ].forEach(function (pair) {
+    var sel = $(pair[0]);
+    if (!sel) return;
+    sel.onchange = function () {
+      if (!state.gadgetPick) state.gadgetPick = { hp: "", hpA: "", hpB: "", laptop: "", laptopA: "", laptopB: "" };
+      state.gadgetPick[pair[1]] = sel.value;
+      save(); renderGadget();
+    };
+  });
 }
 
 /* ---------- Pusat Pengingat ---------- */
@@ -1337,6 +1634,269 @@ function initReminders() {
   tickReminders();
 }
 
+/* ---------- Akun & sinkronisasi database D1 (v8) ----------
+   Penyimpanan utama = database akun di Cloudflare D1 lewat /api/*.
+   localStorage hanya cache offline + antrean sinkron di perangkat ini.
+   Tanpa login: gerbang login tampil, aplikasi tidak diam-diam
+   memakai localStorage sebagai penyimpanan utama. */
+var LS_USER_KEY = "lifeos2027.user";
+var currentUserEmail = null;
+var authMode = "login";
+var syncTimer = null;
+var syncPending = false;
+var syncInFlight = false;
+var lastSyncLabel = "";
+function setSyncStatus(msg) {
+  var el = $("#syncStatus");
+  if (el) el.textContent = "Status sinkron: " + msg;
+}
+function setAccountUI() {
+  var status = $("#accountStatus"), logout = $("#logoutBtn"), side = $("#sidebarAccount");
+  if (currentUserEmail) {
+    if (status) status.innerHTML = "Masuk sebagai <b>" + esc(currentUserEmail) +
+      "</b>. Data utama tersimpan di database akunmu (Cloudflare D1)" +
+      (lastSyncLabel ? " — terakhir tersinkron " + esc(lastSyncLabel) + "." : ".");
+    if (logout) logout.hidden = false;
+    if (side) side.innerHTML = "Masuk: " + esc(currentUserEmail) +
+      "<br>Data di database akun (D1).<br>© nadasaurus";
+  } else {
+    if (status) status.textContent = "Belum masuk. Masuk/daftar untuk memuat data dari database akunmu.";
+    if (logout) logout.hidden = true;
+    if (side) side.innerHTML = "Data tersimpan di database akunmu (Cloudflare D1).<br>© nadasaurus";
+  }
+}
+function stateForServer() {
+  var copy = JSON.parse(JSON.stringify(state));
+  delete copy.geminiKey; /* API key tidak pernah ke database */
+  return copy;
+}
+function apiFetch(path, options) {
+  options = options || {};
+  options.credentials = "same-origin";
+  options.headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+  return fetch(path, options).then(function (res) {
+    return res.text().then(function (text) {
+      var data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch (e) { data = {}; }
+      if (!res.ok) {
+        var err = new Error(data.error || ("Server menjawab " + res.status));
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    });
+  });
+}
+function scheduleSync() {
+  if (!currentUserEmail) {
+    syncPending = true;
+    setSyncStatus("belum masuk — perubahan hanya di cache perangkat ini, belum ke database.");
+    return;
+  }
+  syncPending = true;
+  setSyncStatus("ada perubahan, menyinkronkan ke database…");
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncNow, 800); /* debounce */
+}
+function syncNow() {
+  if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+  if (!currentUserEmail) { scheduleSync(); return Promise.resolve(false); }
+  if (syncInFlight) { syncPending = true; return Promise.resolve(false); }
+  syncInFlight = true;
+  setSyncStatus("menyimpan ke database…");
+  return apiFetch("/api/state", {
+    method: "PUT",
+    body: JSON.stringify({ state: stateForServer() })
+  }).then(function () {
+    syncInFlight = false;
+    var again = syncPending;
+    syncPending = false;
+    var now = new Date();
+    lastSyncLabel = "pukul " + String(now.getHours()).padStart(2, "0") + "." +
+      String(now.getMinutes()).padStart(2, "0") + " WIB";
+    setSyncStatus("tersimpan di database " + lastSyncLabel + " ✅");
+    setAccountUI();
+    if (again) scheduleSync();
+    return true;
+  }).catch(function (err) {
+    syncInFlight = false;
+    syncPending = true; /* antrean: dicoba lagi saat online / sinkron manual */
+    if (err.status === 401) {
+      currentUserEmail = null;
+      try { localStorage.removeItem(LS_USER_KEY); } catch (e) {}
+      setAccountUI();
+      showAuthGate("Sesi berakhir. Masuk lagi — perubahan terakhir masih aman di cache perangkat ini dan akan disinkronkan setelah masuk.");
+    } else {
+      setSyncStatus("offline/gagal (" + err.message + ") — perubahan diantrekan di perangkat ini, otomatis dicoba lagi saat online.");
+    }
+    return false;
+  });
+}
+function applyServerState(serverState) {
+  var localKey = state.geminiKey || "";
+  var d = defaultState();
+  var s = serverState && typeof serverState === "object" ? serverState : {};
+  for (var k in d) if (s[k] === undefined) s[k] = d[k];
+  delete s.bahan;
+  s.geminiKey = localKey; /* key tetap lokal perangkat ini */
+  state = s;
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+  ensureToday();
+  renderAll();
+}
+function afterLogin(email, isNewAccount) {
+  currentUserEmail = email;
+  try { localStorage.setItem(LS_USER_KEY, email); } catch (e) {}
+  setAccountUI();
+  setSyncStatus("memuat data dari database…");
+  return apiFetch("/api/state", { method: "GET" }).then(function (data) {
+    if (data.state) {
+      applyServerState(data.state);
+      lastSyncLabel = "baru saja dimuat dari database";
+      setSyncStatus("data dimuat dari database akunmu ✅");
+    } else {
+      /* Akun masih kosong: unggah data lokal perangkat ini (migrasi),
+         termasuk keadaan 0 bila memang belum ada data. */
+      syncPending = true;
+      return syncNow().then(function () {
+        setSyncStatus("akun baru — data perangkat ini sudah diunggah ke database ✅");
+      });
+    }
+    setAccountUI();
+    hideAuthGate();
+  }).catch(function (err) {
+    if (err.status === 401) {
+      currentUserEmail = null;
+      showAuthGate("Sesi tidak valid. Masuk lagi ya.");
+    } else {
+      /* Sudah login tapi state gagal dimuat: jangan timpa database
+         dengan cache lokal — tampilkan aplikasi dari cache, antrekan. */
+      hideAuthGate();
+      syncPending = true;
+      setSyncStatus("gagal memuat dari database (" + err.message + ") — menampilkan cache offline perangkat ini.");
+    }
+    setAccountUI();
+  }).then(function () {
+    hideAuthGateIfLoggedIn();
+    if (currentUserEmail) {
+      toast(isNewAccount ? "Akun dibuat 🎉" : "Selamat datang kembali 👋",
+        "Masuk sebagai " + email + ". Data tersimpan di database akunmu.", "👤");
+    }
+  });
+}
+function hideAuthGateIfLoggedIn() {
+  if (currentUserEmail) hideAuthGate();
+}
+function showAuthGate(message) {
+  var gate = $("#authGate");
+  if (gate) gate.hidden = false;
+  if (message) $("#authStatus").textContent = message;
+}
+function hideAuthGate() {
+  var gate = $("#authGate");
+  if (gate) gate.hidden = true;
+}
+function setAuthMode(mode) {
+  authMode = mode;
+  $("#authModeLogin").classList.toggle("on", mode === "login");
+  $("#authModeRegister").classList.toggle("on", mode === "register");
+  $("#authSubmit").textContent = mode === "login" ? "Masuk" : "Daftar & langsung masuk";
+  $("#authPassword").setAttribute("autocomplete",
+    mode === "login" ? "current-password" : "new-password");
+  $("#authStatus").textContent = mode === "login"
+    ? "Masuk dengan email + password akun Life OS-mu."
+    : "Buat akun baru: email + password minimal 8 karakter. Langsung masuk setelah daftar.";
+}
+function initAuth() {
+  window.__lifeosAuthReady = true;
+  setAuthMode("login");
+  setAccountUI();
+  $("#authModeLogin").onclick = function () { setAuthMode("login"); };
+  $("#authModeRegister").onclick = function () { setAuthMode("register"); };
+  $("#authForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = $("#authEmail").value.trim();
+    var password = $("#authPassword").value;
+    var btn = $("#authSubmit");
+    if (!email || !password) {
+      $("#authStatus").textContent = "Isi email dan password dulu ya.";
+      return;
+    }
+    if (authMode === "register" && password.length < 8) {
+      $("#authStatus").textContent = "Password minimal 8 karakter.";
+      return;
+    }
+    btn.disabled = true;
+    $("#authStatus").textContent = authMode === "login" ? "Memeriksa akun…" : "Membuat akun…";
+    apiFetch(authMode === "login" ? "/api/auth/login" : "/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ email: email, password: password })
+    }).then(function (data) {
+      $("#authPassword").value = "";
+      return afterLogin(data.user.email, authMode === "register");
+    }).catch(function (err) {
+      $("#authStatus").textContent = "⚠️ " + err.message +
+        (err.status ? "" : " (koneksi/server database tidak terjangkau — coba lagi)");
+    }).finally(function () { btn.disabled = false; });
+  });
+  $("#logoutBtn").onclick = function () {
+    if (syncPending && !confirm("Masih ada perubahan yang belum tersinkron ke database. Tetap keluar? Perubahan itu akan dihapus dari perangkat ini.")) return;
+    apiFetch("/api/auth/logout", { method: "POST", body: "{}" })
+      .catch(function () { return null; })
+      .then(function () {
+        currentUserEmail = null;
+        syncPending = false;
+        lastSyncLabel = "";
+        try {
+          localStorage.removeItem(LS_USER_KEY);
+          localStorage.removeItem(LS_KEY); /* cache data dibersihkan saat keluar */
+        } catch (e) {}
+        var key = state.geminiKey || "";
+        state = defaultState();
+        state.geminiKey = key;
+        renderAll();
+        setAccountUI();
+        setSyncStatus("sudah keluar — masuk lagi untuk memuat data dari database.");
+        setAuthMode("login");
+        showAuthGate("Sudah keluar. Masuk lagi untuk membuka datamu dari database.");
+        toast("Sudah keluar 🚪", "Cache data di perangkat ini dibersihkan. Datamu aman di database akun.", "👤");
+      });
+  };
+  $("#syncNowBtn").onclick = function () {
+    if (!currentUserEmail) { showAuthGate("Masuk dulu untuk menyinkronkan ke database."); return; }
+    syncNow();
+  };
+  window.addEventListener("online", function () {
+    if (currentUserEmail && syncPending) syncNow();
+  });
+  /* Periksa sesi yang sudah ada (cookie HttpOnly). */
+  if (typeof fetch !== "function") {
+    showAuthGate("Browser ini tidak mendukung fetch — database akun tidak bisa dijangkau.");
+    return;
+  }
+  apiFetch("/api/me", { method: "GET" }).then(function (data) {
+    return afterLogin(data.user.email, false);
+  }).catch(function (err) {
+    var cachedUser = null;
+    try { cachedUser = localStorage.getItem(LS_USER_KEY); } catch (e) {}
+    if (!err.status && cachedUser) {
+      /* Offline tapi pernah masuk di perangkat ini: pakai cache +
+         antrean, dijelaskan terang-terangan di status sinkron. */
+      currentUserEmail = cachedUser;
+      syncPending = true;
+      setAccountUI();
+      hideAuthGate();
+      setSyncStatus("offline — menampilkan cache perangkat ini. Perubahan diantrekan dan disinkronkan ke database saat online lagi.");
+    } else if (err.status === 401) {
+      showAuthGate("Masuk atau daftar dulu — datamu tersimpan di database akun, bukan cuma di browser ini.");
+      setSyncStatus("belum masuk.");
+    } else {
+      showAuthGate("⚠️ Database akun tidak terjangkau (" + err.message + "). Periksa koneksi lalu muat ulang halaman. Data tidak dialihkan diam-diam ke localStorage.");
+      setSyncStatus("database tidak terjangkau.");
+    }
+  });
+}
+
 /* ---------- Export / Import / Reset ---------- */
 function initData() {
   $("#exportBtn").onclick = function () {
@@ -1358,7 +1918,9 @@ function initData() {
         throw new Error("format tidak dikenal");
       var d = defaultState();
       for (var k in d) if (data[k] === undefined) data[k] = d[k];
-      state = data; ensureToday(); save(); renderAll();
+      delete data.bahan; /* backup lama: bahan kini daftar statis */
+      if (!data.gadgetPick) data.gadgetPick = defaultState().gadgetPick;
+      state = data; ensureToday(); save(); renderAll(); /* save() = sinkron ke database */
       toast("Import berhasil ⬆️", "Data dari file cadangan sudah dimuat.", "🗄️");
     }).catch(function () {
       toast("Import gagal", "File bukan cadangan Life OS yang valid.", "⚠️");
@@ -1366,7 +1928,7 @@ function initData() {
     this.value = "";
   };
   $("#resetBtn").onclick = function () {
-    if (!confirm("Reset semua data ke 0? Transaksi, log makanan, berat, dan semua nominal akan dikosongkan. Export dulu bila perlu.")) return;
+    if (!confirm("Reset semua data ke 0? Transaksi, log makanan, berat, dan semua nominal akan dikosongkan — termasuk salinan di database akunmu. Export dulu bila perlu.")) return;
     state = defaultState(); save(); renderAll();
     toast("Sudah di-reset ↺", "Semua data kembali ke 0. Isi nominalmu di tab Keuangan.", "🦕");
   };
@@ -1441,7 +2003,7 @@ function renderAll() {
   var now = new Date();
   $("#todayLabel").textContent = DAYS_ID[now.getDay()] + ", " + now.getDate() + " " +
     MONTHS_ID[now.getMonth()] + " " + now.getFullYear();
-  [initFinance, initDiet, initGym, initGadget, initReminders, initData, initPWA, renderAll]
+  [initFinance, initDiet, initGym, initGadget, initReminders, initData, initPWA, renderAll, initAuth]
     .forEach(function (fn) { try { fn(); } catch (e) { if (window.console) console.error(e); } });
   /* Tilt 3D halus pada kartu (desktop, pointer presisi saja) */
   if (window.matchMedia && matchMedia("(hover:hover) and (pointer:fine)").matches) {
