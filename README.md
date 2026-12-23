@@ -44,7 +44,7 @@ config production + preview Pages project. Tidak ada secret di repo.
 | `index.html` + `style.css` + `app.js` | Aplikasi SPA (Chart.js via CDN opsional, ada fallback canvas) |
 | `manifest.webmanifest` | Manifest PWA |
 | `icon.svg` | Ikon aplikasi (SVG teks) |
-| `sw.js` | Service worker: cache shell v14, network-first, `/api/*` tidak pernah di-cache |
+| `sw.js` | Service worker: cache shell v15, network-first, `/api/*` tidak pernah di-cache |
 | `_worker.js` | Pages Functions tanpa login: `/api/health`, `GET/PUT /api/state` (satu state bersama di D1) |
 | `wrangler.jsonc` | Konfigurasi Pages + binding D1 `DB` |
 | `migrations/0001_init.sql` | Skema D1 lama (akun, tidak lagi dipakai sejak v9) |
@@ -99,7 +99,7 @@ config production + preview Pages project. Tidak ada secret di repo.
   termuat, fallback canvas sederhana), program 2 fase, checklist skincare
   pagi/siang/malam/eksfoliasi Rabu & Minggu
   (Cetaphil/Facetology/Azarine/Elformula).
-- **Target Gadget & Kuliah UT (harga second Jogja v14)** — per kategori
+- **Target Gadget & Kuliah UT (harga second Jogja v15)** — per kategori
   ada 2 dropdown (Kandidat A & Kandidat B) untuk HP dan untuk laptop;
   spek detail + kelebihan/kekurangan/cocok-untuk + jebakan varian
   hanya tampil setelah memilih, tabel berdampingan, dan panel
@@ -120,7 +120,13 @@ config production + preview Pages project. Tidak ada secret di repo.
   25W kompromi), Poco M7 Pro 5G (±Rp2,90jt batangan, mepet), Tecno
   Pova 6 Pro 5G (Rp2,75–2,90jt, 6.000mAh 70W, chipset entry), iQOO
   Z9x 5G 8/128 (±Rp2,70jt fullset, 6.000mAh), Samsung Galaxy A25 5G
-  (Rp2,60–3,00jt, OIS, cas 25W kompromi). Keluar: tanpa microSD
+  (Rp2,60–3,00jt, OIS, cas 25W kompromi), plus **trio baterai badag
+  baru v15** (semua 6.000mAh, berlabel 🔋 + catatan gaming
+  FF/ML/emulator PS2): Tecno Pova 7 5G (±Rp3,00jt mepet, Dimensity
+  7300 Ultimate, cas 45W), iQOO Z7x 5G (Rp2,30–2,65jt, cas 80W
+  tercepat, Snapdragon 695 entry), Samsung Galaxy M34 5G
+  (±Rp2,65jt listing tunggal, kamera OIS+ultrawide, cas 25W
+  kompromi) — total 10 kandidat HP. Keluar: tanpa microSD
   (Poco F3/F4/F5/X6 Pro/X5 Pro, iQOO Z7, Redmi Note 12 Pro 5G/13 Pro
   5G, Realme 11 Pro, Infinix GT 20 Pro), 4G, dan di atas budget
   Jogja (Poco X6 Rp3,50–3,85jt, A35, A54 normal, Reno 10 normal).

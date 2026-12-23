@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v14: kandidat HP Rp3jt wajib 5G+microSD).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v15: 10 kandidat HP Rp3jt wajib 5G+microSD, trio baterai badag baru).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -229,7 +229,8 @@ function sanitizeRoadmapAmounts(s) {
    lain (saldo/transaksi/target lain) TIDAK disentuh. Flag
    hpBudgetV14 membuat edit pengguna sesudahnya tidak ditimpa lagi. */
 var HP_MODEL_IDS_V14 = ["infinix-gt-10-pro-5g", "realme-12-plus-5g", "samsung-a34-5g",
-  "poco-m7-pro-5g", "tecno-pova-6-pro-5g", "iqoo-z9x-5g", "samsung-a25-5g"];
+  "poco-m7-pro-5g", "tecno-pova-6-pro-5g", "iqoo-z9x-5g", "samsung-a25-5g",
+  "tecno-pova-7-5g", "iqoo-z7x-5g", "samsung-m34-5g"];
 function applyHpBudgetV14(s) {
   if (!s || s.hpBudgetV14) return false;
   s.hpBudgetV14 = true;
@@ -1712,7 +1713,7 @@ function initGym() {
   };
 }
 
-/* ---------- Gadget & UT: dropdown + banding (v14) ----------
+/* ---------- Gadget & UT: dropdown + banding (v15: +3 kandidat baterai badag 6.000mAh) ----------
    Spek detail HANYA tampil setelah model dipilih dari dropdown.
    Harga second Jogja dari riset ulang 23 Des 2026 (sumber utama
    FB Marketplace DIY): kisaran listing + platform + tanggal cek.
@@ -1849,7 +1850,67 @@ var HP_MODELS = [
              "Lainnya": "NFC, speaker stereo, jack 3,5mm" },
     plus: ["Kamera OIS + ultrawide + AMOLED Samsung di plafon budget", "Listing fullset nyata Rp3,00jt di Jogja"],
     minus: ["Gaming + cas terlemah di daftar — kompromi dinyatakan", "Harga median persis plafon Rp3jt"],
-    cocok: "Kamera + layar Samsung + microSD, gaming/cas bukan prioritas utama." }
+    cocok: "Kamera + layar Samsung + microSD, gaming/cas bukan prioritas utama." },
+  { id: "tecno-pova-7-5g", name: "Tecno Pova 7 5G (bekas)", budget: "Budget maks Rp3 jt (bekas, mepet)",
+    priceShort: "±Rp3,00jt mepet · 🔋6.000mAh",
+    badge: "🔋 Baterai badag 6.000mAh · cas 45W + wireless 30W",
+    gamingNote: "FF rata kanan lancar; ML high–ultra kelas 90–120fps; emulator PS2 ringan–menengah (1–2× resolusi game ringan, game berat turunkan setting).",
+    upgrade: "Upgrade dari X3 NFC: Dimensity 7300 Ultimate jauh lebih kencang + layar 144Hz + baterai 6.000mAh + cas 45W + 5G + microSD (turun: kamera tanpa OIS/ultrawide, layar tetap IPS bukan AMOLED)",
+    price: "±Rp3,00jt mepet · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/256 fullset mulus nominus Yogyakarta Rp3,00jt; 8/128 batangan Sleman/Jakal Rp2.999.999; 8/128 unit saja Rp3,05jt di atas budget/nego; unit retak Rp2,00jt — abaikan)",
+    trap: "Bedakan Pova 7 5G vs Pova 7 4G (Helio G99, 7.000mAh) vs Pova 7 Pro/Ultra/Curve (lebih mahal, sebagian tanpa microSD). Sumber spek beda soal dedicated vs hybrid — cek tray fisik microSD saat COD. Harga mepet plafon, jangan dipaksakan di atas Rp3jt.",
+    scores: { gaming: 8.5, baterai: 10, cas: 7, kamera: 6.5, microsd: 8 },
+    specs: { "Layar": "6,78\" IPS LCD 144Hz, Full HD+ (bukan AMOLED)",
+             "Chipset": "MediaTek Dimensity 7300 Ultimate (4nm) — gaming terkuat di trio baterai badag baru",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 128–256 GB UFS 2.2",
+             "microSD": "✅ Ada — hybrid (berbagi slot SIM), maks 1TB (cek tray fisik saat COD)",
+             "Kamera": "50 MP (tanpa OIS) + depth; depan 13 MP (tanpa ultrawide)",
+             "Baterai": "6.000 mAh — baterai badag 🔋",
+             "Cas": "45W wired + 30W wireless (kompromi: bukan 67W)",
+             "Lainnya": "NFC, speaker stereo, IR blaster, rilis 2025" },
+    plus: ["Baterai 6.000mAh + chipset gaming kencang + layar 144Hz + 5G + microSD", "Model muda (2025) — umur baterai & update lebih panjang", "Wireless charging 30W, fitur langka di kelas ini"],
+    minus: ["Harga mepet plafon Rp3jt, cas 45W kalah dari Pova 6 Pro 70W", "Kamera tanpa OIS/ultrawide, layar IPS bukan AMOLED"],
+    cocok: "Gaming kencang + baterai badag sekaligus, rela harga mepet & cas 45W." },
+  { id: "iqoo-z7x-5g", name: "iQOO Z7x 5G (bekas)", budget: "Budget maks Rp3 jt (bekas)",
+    priceShort: "Rp2,30–2,65jt · 🔋6.000mAh/80W",
+    badge: "🔋⚡ Baterai+cas paling badag 6.000mAh / 80W",
+    gamingNote: "FF lancar setting menengah–tinggi; ML high kelas 60–90fps; emulator PS2 ringan saja 1× resolusi — game PS2 berat akan patah-patah. Chipset setara/sedikit di atas X3 NFC, bukan lompatan gaming.",
+    upgrade: "Upgrade dari X3 NFC: baterai 6.000mAh + cas 80W (vs 33W) + 5G + microSD (kompromi: chipset gaming kelas entry rilis 2023, kamera tanpa OIS/ultrawide, layar tetap LCD)",
+    price: "Rp2,30–2,65jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/256 unit only mulus nominus bergaransi Yogyakarta Rp2,30jt, unit only lain Rp2,45–2,50jt; 8/128 fullset nego Sleman Rp2,50jt; 8/128 hp aja Bantul Rp2,65jt)",
+    trap: "Bedakan Z7x vs Z7 5G (tanpa microSD) vs Z9x (lebih baru). Banyak unit only — cas 80W bawaan wajib ikut atau siapkan cas 80W kompatibel, kalau tidak keunggulan cas-nya hilang.",
+    scores: { gaming: 6.2, baterai: 10, cas: 10, kamera: 6.5, microsd: 8 },
+    specs: { "Layar": "6,64\" IPS LCD 120Hz, Full HD+ (bukan AMOLED)",
+             "Chipset": "Qualcomm Snapdragon 695 5G (6nm) — gaming kelas entry (kompromi)",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 128–256 GB UFS 2.2",
+             "microSD": "✅ Ada — hybrid (berbagi slot SIM), maks 1TB",
+             "Kamera": "50 MP (tanpa OIS) + 2 MP depth; depan 8 MP (tanpa ultrawide)",
+             "Baterai": "6.000 mAh — baterai badag 🔋",
+             "Cas": "80W FlashCharge — tercepat di seluruh daftar ini ⚡",
+             "Lainnya": "Rilis 2023 — cek kesehatan baterai unit" },
+    plus: ["Baterai 6.000mAh + cas 80W tercepat di daftar, harga jauh di bawah budget", "Listing DIY banyak pilihan unit mulus bergaransi"],
+    minus: ["Chipset entry tua (2023), kamera sederhana tanpa OIS/ultrawide", "Banyak unit only — cas 80W harus dipastikan ikut"],
+    cocok: "Baterai badag + cas kilat termurah buat kerja seharian, game secukupnya." },
+  { id: "samsung-m34-5g", name: "Samsung Galaxy M34 5G (bekas)", budget: "Budget maks Rp3 jt (bekas)",
+    priceShort: "±Rp2,65jt · 🔋6.000mAh",
+    badge: "🔋 Baterai badag 6.000mAh · cas 25W (kompromi)",
+    gamingNote: "FF/ML setting menengah–high kelas 60fps; emulator PS2 ringan 1× resolusi; Exynos 1280 bisa panas/throttling di sesi gaming panjang.",
+    upgrade: "Upgrade dari X3 NFC: AMOLED 120Hz + kamera OIS + ultrawide + baterai 6.000mAh + 5G + microSD (turun: cas 25W vs 33W, chipset gaming kelas entry, storage patokan 128GB)",
+    price: "±Rp2,65jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (satu listing patokan: 8/128 resmi Indonesia unit + charger OEM dus nyusul, Rp2,65jt net Yogyakarta/Ringroad Dongkelan — listing tunggal, konfirmasi ketersediaan dulu)",
+    trap: "Cek layar Super AMOLED ori (shadow/burn-in), IMEI SEIN, dan adaptor 25W (paket Samsung tanpa adaptor). Bedakan M34 vs A34 (baterai 5.000mAh) vs M35 (tidak ada listing Jogja).",
+    scores: { gaming: 6.8, baterai: 10, cas: 4.5, kamera: 8.5, microsd: 8 },
+    specs: { "Layar": "6,5\" Super AMOLED 120Hz, Full HD+",
+             "Chipset": "Samsung Exynos 1280 (5nm) — gaming kelas entry (kompromi)",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 128 GB (varian patokan; ada 256GB)",
+             "microSD": "✅ Ada — hybrid (berbagi slot SIM), maks 1TB",
+             "Kamera": "50 MP OIS + 8 MP ultrawide + 2 MP makro; depan 13 MP",
+             "Baterai": "6.000 mAh — baterai badag 🔋",
+             "Cas": "25W (kompromi: lebih lambat dari X3 NFC, adaptor beli terpisah)",
+             "Lainnya": "NFC, update Samsung panjang" },
+    plus: ["Baterai 6.000mAh + kamera OIS + ultrawide + AMOLED — kamera terbaik di trio badag baru", "Harga patokan Rp2,65jt, di bawah plafon budget"],
+    minus: ["Cas 25W paling lambat bareng A34/A25 — kompromi dinyatakan", "Listing Jogja tunggal + chipset gaming entry"],
+    cocok: "Baterai badag + kamera bagus buat ngonten, rela cas pelan & gaming secukupnya." }
 ];
 var LAPTOP_MODELS = [
   { id: "thinkpad-x390", name: "Lenovo ThinkPad X390 (bekas)", budget: "Budget ±Rp3,5 jt (bekas, mepet)",
@@ -1952,10 +2013,12 @@ function gadgetDetailHTML(model, kindLabel) {
   }
   return '<div class="gadget-detail"><h4>' + esc(model.name) + '</h4>' +
     '<span class="pill blue">' + esc(model.budget) + "</span>" +
+    (model.badge ? ' <span class="pill">' + esc(model.badge) + "</span>" : "") +
     (model.upgrade ? '<p class="hint mt"><b>⬆️ ' + esc(model.upgrade) + "</b></p>" : "") +
     '<div class="tablewrap mt"><table class="spec-table">' + specRowsHTML(model) + "</table></div>" +
     '<p class="hint mt"><b>✅ Kelebihan:</b> ' + model.plus.map(esc).join(" · ") + "</p>" +
     '<p class="hint"><b>⚠️ Kekurangan:</b> ' + model.minus.map(esc).join(" · ") + "</p>" +
+    (model.gamingNote ? '<p class="hint"><b>🎮 Gaming FF/ML/PS2:</b> ' + esc(model.gamingNote) + "</p>" : "") +
     '<p class="hint"><b>🎯 Cocok untuk:</b> ' + esc(model.cocok) + "</p>" +
     '<p class="gadget-price"><b>💰 Harga second Jogja:</b> ' + esc(model.price) + "</p>" +
     '<p class="hint" style="margin-bottom:0"><b>🪤 Jebakan varian:</b> ' + esc(model.trap) +
@@ -1981,6 +2044,8 @@ function gadgetCompareHTML(a, b, kindLabel) {
     b.plus.map(esc).join(" · ") + "</td></tr>";
   rows += "<tr><th>Kekurangan</th><td>" + a.minus.map(esc).join(" · ") + "</td><td>" +
     b.minus.map(esc).join(" · ") + "</td></tr>";
+  if (a.badge || b.badge) rows += "<tr><th>Label baterai/cas</th><td>" + esc(a.badge || "—") + "</td><td>" + esc(b.badge || "—") + "</td></tr>";
+  if (a.gamingNote || b.gamingNote) rows += "<tr><th>Gaming FF/ML/PS2</th><td>" + esc(a.gamingNote || "—") + "</td><td>" + esc(b.gamingNote || "—") + "</td></tr>";
   rows += "<tr><th>Cocok untuk</th><td>" + esc(a.cocok) + "</td><td>" + esc(b.cocok) + "</td></tr>";
   rows += "<tr><th>Harga second Jogja</th><td>" + esc(a.price) + "</td><td>" + esc(b.price) + "</td></tr>";
   rows += "<tr><th>Jebakan varian</th><td>" + esc(a.trap) + "</td><td>" + esc(b.trap) + "</td></tr>";
