@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v12).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v14: kandidat HP Rp3jt wajib 5G+microSD).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -83,7 +83,7 @@ function defaultState() {
       { id: uid(), label: "Lain-lain", amount: 0 }
     ],
     targets: [
-      { id: "hp", label: "HP second Jogja (kelas Rp2,5 jt)", icon: "📱", amount: 0 },
+      { id: "hp", label: "HP second Jogja (kelas Rp3 jt)", icon: "📱", amount: 3000000 },
       { id: "laptop", label: "Laptop UT second Jogja (kelas Rp3,5 jt)", icon: "💻", amount: 0 },
       { id: "ukt", label: "UKT UT (semester pertama)", icon: "🎓", amount: 0 }
     ],
@@ -135,6 +135,7 @@ function defaultState() {
     roadmapAmounts: {}, /* override nominal Roadmap hasil edit pengguna (v11); kosong = plan awal */
     gadgetPick: { hp: "", hpA: "", hpB: "", laptop: "", laptopA: "", laptopB: "" },
     currentPhone: "Poco X3 NFC", /* HP pengguna sekarang: baseline upgrade kandidat HP */
+    hpBudgetV14: true, /* budget HP maks Rp3jt sudah diterapkan (migrasi sekali jalan) */
     reminders: { pagi: true, siang: true, malam: true, eksfo: true },
     lastFired: {},
     geminiKey: ""
@@ -188,6 +189,7 @@ var COD_ITEMS = [
   "Untuk laptop: keyboard semua tombol, engsel kokoh, SSD health, charger ori",
   "HP: cek IMEI terdaftar & sinyal semua operator jalan (waspada IMEI belum aktif), LCD ori vs bekas gantian (kerapian lem, fingerprint, warna layar)",
   "Laptop: cek resolusi layar benar FHD 1920×1080 di pengaturan (bukan HD 1366×768), CPU persis gen 8/Ryzen 5 Pro (bukan gen 7/Ryzen 3), baterai health & tahan berapa jam",
+  "HP: tray microSD benar-benar ada & terbaca (dedicated/hybrid sesuai spek kandidat) + sinyal 5G muncul dengan SIM-mu — semua kandidat wajib 5G + microSD",
   "Harga listing berubah-ubah — cek ulang harga & kondisi unit saat COD, jangan jadikan harga lama patokan mati",
   "COD di tempat ramai/terang, jangan transfer duluan ke orang tak dikenal"
 ];
@@ -219,6 +221,33 @@ function sanitizeRoadmapAmounts(s) {
   });
   return s;
 }
+
+/* Migrasi v14 (sekali jalan): budget HP naik maks Rp3.000.000.
+   Target HP lama 0/Rp2,5jt -> Rp3jt + label kelas Rp3jt, nominal
+   Roadmap targetHP lama Rp2,5jt dibuang (plan baru Rp3jt), pilihan
+   kandidat HP lama yang sudah tidak ada dibersihkan. Data keuangan
+   lain (saldo/transaksi/target lain) TIDAK disentuh. Flag
+   hpBudgetV14 membuat edit pengguna sesudahnya tidak ditimpa lagi. */
+var HP_MODEL_IDS_V14 = ["infinix-gt-10-pro-5g", "realme-12-plus-5g", "samsung-a34-5g",
+  "poco-m7-pro-5g", "tecno-pova-6-pro-5g", "iqoo-z9x-5g", "samsung-a25-5g"];
+function applyHpBudgetV14(s) {
+  if (!s || s.hpBudgetV14) return false;
+  s.hpBudgetV14 = true;
+  if (Array.isArray(s.targets)) {
+    s.targets.forEach(function (t) {
+      if (t.id !== "hp") return;
+      if (typeof t.label === "string") t.label = t.label.replace(/Rp2,5\s*jt/g, "Rp3 jt");
+      if (!Number(t.amount) || Number(t.amount) === 2500000) t.amount = 3000000;
+    });
+  }
+  if (s.roadmapAmounts && Number(s.roadmapAmounts.targetHP) === 2500000) delete s.roadmapAmounts.targetHP;
+  if (s.gadgetPick && typeof s.gadgetPick === "object") {
+    ["hpA", "hpB"].forEach(function (k) {
+      if (s.gadgetPick[k] && HP_MODEL_IDS_V14.indexOf(s.gadgetPick[k]) < 0) s.gadgetPick[k] = "";
+    });
+  }
+  return true;
+}
 var LS_KEY = "lifeos2027.v2"; /* kunci baru: data lama tidak dimuat, mulai dari 0 */
 var state = loadState();
 function loadState() {
@@ -233,6 +262,7 @@ function loadState() {
     if (!s.currentPhone) s.currentPhone = d.currentPhone;
     if (!s.roadmap || typeof s.roadmap !== "object" || Array.isArray(s.roadmap)) s.roadmap = {};
     sanitizeRoadmapAmounts(s);
+    applyHpBudgetV14(s);
     if (!Array.isArray(s.targets) || !s.targets.length) s.targets = d.targets;
     if ("bahan" in s) {
       delete s.bahan;
@@ -381,7 +411,7 @@ function renderDashboard() {
    menyinkronkan lagi. Semua tersimpan di state/D1, tanpa login. */
 var ROADMAP_PLAN = {
   prorateXL: 759535, sisaIServis: 510000, simC: 250000, timbanganSF400: 35000,
-  gajiXL: 3175387, pengeluaranPlan: 1711107, targetHP: 2500000,
+  gajiXL: 3175387, pengeluaranPlan: 1711107, targetHP: 3000000,
   maxim: 500000, topupMaxim: 50000, gym: 150000,
   skincare1: 0, skincare2: 0, targetLaptop: 3500000, targetUKT: 3200000
 };
@@ -1682,121 +1712,144 @@ function initGym() {
   };
 }
 
-/* ---------- Gadget & UT: dropdown + banding (v12) ----------
+/* ---------- Gadget & UT: dropdown + banding (v14) ----------
    Spek detail HANYA tampil setelah model dipilih dari dropdown.
-   Harga second Jogja dari deep research 23 Des 2026 (sumber utama
-   FB Marketplace DIY radius Jogja): kisaran listing + platform +
-   tanggal cek. Kandidat disaring agar realistis di budget —
-   HP ±Rp2,5 jt, laptop ±Rp3,5 jt. Model lama di atas budget
-   (A35 5G, Poco X6 5G, A34 5G, Redmi Note 13 5G, T480/T490,
-   Swift 3 Ryzen 5, Latitude 5410, EliteBook 840 G6) dikeluarkan.
-   Harga listing berubah-ubah — cek ulang saat COD. */
+   Harga second Jogja dari riset ulang 23 Des 2026 (sumber utama
+   FB Marketplace DIY): kisaran listing + platform + tanggal cek.
+   Kandidat HP budget maks Rp3jt, SEMUA wajib 5G + slot microSD +
+   baterai >=5.000mAh (syarat pengguna); spek microSD/5G tiap model
+   diverifikasi dari sumber spek. Model tanpa microSD (Poco F3/F4/
+   F5/X6 Pro/X5 Pro, iQOO Z7, Redmi Note 12 Pro 5G, Realme 11 Pro,
+   Infinix GT 20 Pro), 4G, dan di atas budget Jogja (Poco X6, A35,
+   A54 normal, Reno 10 normal) dikeluarkan. Laptop budget ±Rp3,5jt
+   tidak berubah. Harga listing berubah-ubah — cek ulang saat COD. */
 var HP_MODELS = [
-  { id: "redmi-note-12-pro-5g", name: "Redmi Note 12 Pro 5G (bekas)", budget: "Budget ±Rp2,5 jt (bekas)",
-    priceShort: "Rp2,25–2,60jt",
-    upgrade: "Upgrade dari X3 NFC: AMOLED + kamera OIS IMX766 + cas 67W + 5G (turun: baterai 5.000 vs 5.160 mAh, tipis)",
-    price: "Rp2,25–2,60jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (median Rp2,50jt, varian 8/256; unit Rp2,25jt kaca layar retak, Rp2,50jt sudah UBL minus lecet/tombol, Rp2,60jt segel hp+cas)",
-    trap: "Pastikan Note 12 Pro 5G, bukan Note 12 base/Pro 4G. Unit termurah di listing ada yang kaca retak / sudah UBL — cek layar & status bootloader.",
-    scores: { kamera: 8.5, baterai: 8, performa: 7.5 },
-    specs: { "Layar": "6,67\" OLED 120Hz, Full HD+, Dolby Vision",
-             "Chipset": "MediaTek Dimensity 1080 (6nm) — 5G",
-             "RAM / Storage": "8 GB / 256 GB (varian dominan di listing DIY)",
-             "Kamera": "50 MP Sony IMX766 OIS + 8 MP ultrawide + 2 MP makro; depan 16 MP",
-             "Baterai": "5.000 mAh, turbo charging 67W",
-             "Lainnya": "IP53, speaker stereo, 5G" },
-    plus: ["Sensor kamera IMX766 + OIS, hasil foto malam bagus di kelasnya", "Charging 67W cepat banget", "Kandidat 5G kamera bagus yang paling realistis di Rp2,5jt di Jogja"],
-    minus: ["Model lebih tua — cek umur baterai & sisa update", "IP53 saja, jangan kena hujan deras", "Unit murah bisa minus kaca retak/UBL — teliti saat COD"],
-    cocok: "Fokus kamera + charging super cepat, asal unit bekasnya sehat." },
-  { id: "poco-f3-5g", name: "Poco F3 5G (bekas)", budget: "Budget ±Rp2,5 jt (bekas)",
-    priceShort: "±Rp2,30jt",
-    upgrade: "Upgrade dari X3 NFC: Snapdragon 870 jauh lebih kencang + AMOLED 120Hz + 5G (turun: baterai 4.520 vs 5.160 mAh, kamera tanpa OIS, tanpa microSD)",
-    price: "±Rp2,30jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/256 fullset nego, Yogyakarta 17 Des, minus kaca kamera belakang retak & backdoor bukan ori — nego/cek; unit Rp1,70jt LCD gantian abaikan)",
-    trap: "Unit murah umumnya LCD gantian — wajib layar ori AMOLED 120Hz. Rilis 2021: cek battery health, suhu, sisa update.",
-    scores: { kamera: 7, baterai: 7, performa: 9.5 },
+  { id: "infinix-gt-10-pro-5g", name: "Infinix GT 10 Pro 5G (bekas)", budget: "Budget maks Rp3 jt (bekas)",
+    priceShort: "Rp2,10–3,00jt",
+    upgrade: "Upgrade dari X3 NFC: Dimensity 8050 jauh lebih kencang + AMOLED 120Hz + 5G + microSD dedicated (turun: baterai 5.000 vs 5.160 mAh tipis, kamera tanpa OIS/ultrawide)",
+    price: "Rp2,10–3,00jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/256: Rp2,10jt dent pojok hp+dus+charger Sleman, Rp2,30jt fullset lecet nego Yogyakarta, Rp3,00jt hp+dus Bantul; unit Rp1,50jt LCD gantian + mati sendiri — abaikan)",
+    trap: "Pastikan GT 10 Pro 5G, bukan GT 20 Pro (tanpa microSD, lebih mahal) / Note 40 series. Unit termurah ada yang LCD gantian — cek layar ori AMOLED, fingerprint, suhu saat game.",
+    scores: { gaming: 9.5, baterai: 8, cas: 7, kamera: 7, microsd: 10 },
     specs: { "Layar": "6,67\" AMOLED 120Hz, Full HD+",
-             "Chipset": "Qualcomm Snapdragon 870 — 5G",
-             "RAM / Storage": "8 GB / 256 GB, tanpa microSD",
-             "Kamera": "48 MP + 8 MP ultrawide + 5 MP makro; depan 20 MP (tanpa OIS)",
-             "Baterai": "4.520 mAh, fast charging 33W",
-             "Lainnya": "5G, speaker stereo, NFC, rilis 2021" },
-    plus: ["Performa Snapdragon 870 setara Poco F4, jauh di atas X3 NFC", "AMOLED 120Hz + 5G + stereo + NFC"],
-    minus: ["Baterai lebih kecil dari X3 NFC, kamera tanpa OIS", "Umur rilis 2021 — cek battery health & kondisi unit listing"],
-    cocok: "Game/performa mentah dengan budget hemat, asal unitnya sehat." },
-  { id: "samsung-a52s-5g", name: "Samsung Galaxy A52s 5G (bekas)", budget: "Budget ±Rp2,5 jt (bekas)",
-    priceShort: "Rp2,25–2,75jt",
-    upgrade: "Upgrade dari X3 NFC: AMOLED + kamera OIS + IP67 + 5G + Snapdragon 778G lebih kencang (turun: cas 25W vs 33W)",
-    price: "Rp2,25–2,75jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/256: Rp2,25jt Sleman backdoor gantian, Rp2,399jt unit+charger Sleman, unit mulus fullset Rp2,65–2,75jt — nego ke budget)",
-    trap: "Cek shadow/burn-in AMOLED & layar ori (fingerprint di layar), backdoor gantian tanda pernah bongkar. Pastikan A52s 5G (778G), bukan A52 4G.",
-    scores: { kamera: 8.5, baterai: 7.5, performa: 8 },
-    specs: { "Layar": "6,5\" Super AMOLED 120Hz, Full HD+",
-             "Chipset": "Qualcomm Snapdragon 778G — 5G",
-             "RAM / Storage": "8 GB / 256 GB, microSD bisa ditambah",
-             "Kamera": "64 MP OIS + 12 MP ultrawide + 5 MP makro + 5 MP depth; depan 32 MP",
-             "Baterai": "4.500 mAh, fast charging 25W",
-             "Lainnya": "IP67, speaker stereo, NFC, 5G" },
-    plus: ["Kamera OIS + IP67 + AMOLED, paket paling seimbang vs X3 NFC", "Snapdragon 778G adem & kencang, microSD tetap ada"],
-    minus: ["Cas 25W lebih lambat dari X3 NFC, baterai 4.500 mAh", "Unit mulus di atas budget — harus nego/pilih unit minus ringan"],
-    cocok: "Upgrade seimbang kamera/layar/ketahanan, tetap Samsung." },
-  { id: "poco-f4-5g", name: "Poco F4 5G (bekas)", budget: "Budget ±Rp2,5 jt (bekas)",
-    priceShort: "Rp2,20–2,50jt",
-    upgrade: "Upgrade dari X3 NFC: Snapdragon 870 jauh lebih kencang + AMOLED + OIS + cas 67W + 5G (turun: baterai 4.500 vs 5.160 mAh, tanpa microSD)",
-    price: "Rp2,20–2,50jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/256: Rp2,20jt nego Sleman, Rp2,50jt layar ori AMOLED Sleman; unit Rp1,75jt LCD gantian — abaikan)",
-    trap: "Unit jauh di bawah Rp2,2jt umumnya LCD gantian/batangan — cek layar ori AMOLED & fingerprint. Rilis 2022: cek battery health & sisa update.",
-    scores: { kamera: 8, baterai: 7, performa: 9.5 },
+             "Chipset": "MediaTek Dimensity 8050 (6nm) — terkencang di daftar ini",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 256 GB UFS 3.1",
+             "microSD": "✅ Ada — slot dedicated (terpisah dari SIM), maks 1TB",
+             "Kamera": "108 MP (tanpa OIS) + 2 MP makro + 2 MP depth; depan 32 MP (tanpa ultrawide)",
+             "Baterai": "5.000 mAh",
+             "Cas": "45W wired PD3 (kompromi: bukan 67W)",
+             "Lainnya": "Speaker stereo, NFC, jack 3,5mm, rilis 2023" },
+    plus: ["Chipset gaming paling greget yang tetap punya microSD di budget ini", "MicroSD dedicated: dual SIM + microSD jalan bareng", "AMOLED 120Hz + stereo + NFC, harga fullset jauh di bawah budget"],
+    minus: ["Cas 45W, kamera tanpa OIS & ultrawide", "Update software pendek (rilis 2023) — cek kondisi baterai unit"],
+    cocok: "Gaming kencang nomor satu, tetap bisa pakai microSD + dual SIM." },
+  { id: "realme-12-plus-5g", name: "Realme 12+ 5G (bekas)", budget: "Budget maks Rp3 jt (bekas)",
+    priceShort: "Rp2,90–3,00jt fullset",
+    upgrade: "Upgrade dari X3 NFC: Dimensity 7050 + AMOLED + kamera OIS + ultrawide + cas 67W + 5G + microSD (turun: baterai 5.000 vs 5.160 mAh tipis, microSD hybrid berbagi slot SIM)",
+    price: "Rp2,90–3,00jt fullset · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/256 fullset: Rp2,90jt Jakal, Rp2,975jt Sleman nominus, Rp3,00jt Sewon Bantul mulus nominus; hp+cas tanpa kotak Rp2,30jt)",
+    trap: "Bedakan 12+ 5G vs 12 5G base (Dimensity 6100+, tanpa OIS) vs 12 Pro/Pro+ (tanpa microSD). Cek layar AMOLED ori & cas 67W bawaan ikut.",
+    scores: { gaming: 8, baterai: 8, cas: 9, kamera: 9, microsd: 8 },
     specs: { "Layar": "6,67\" AMOLED 120Hz, Full HD+",
-             "Chipset": "Qualcomm Snapdragon 870 (5G) — paling kencang di daftar ini",
-             "RAM / Storage": "8 GB / 256 GB, tanpa microSD",
-             "Kamera": "64 MP OIS + 8 MP ultrawide + 2 MP makro; depan 20 MP",
-             "Baterai": "4.500 mAh, fast charging 67W",
-             "Lainnya": "5G, rilis 2022 — cek battery health" },
-    plus: ["Performa jauh di atas X5/Note 12 Pro, kamera OIS", "Layar AMOLED 120Hz, charging 67W", "Pengganti Poco X6 5G yang realistis di budget Jogja"],
-    minus: ["Baterai 4.500 mAh, paling kecil di daftar ini", "Umur rilis 2022 — cek battery health & update", "Tanpa microSD"],
-    cocok: "Game & performa mentah + kamera OIS, asal baterai unitnya sehat." },
-  { id: "iqoo-z7-5g", name: "iQOO Z7 5G (bekas)", budget: "Budget ±Rp2,5 jt (bekas)",
-    priceShort: "±Rp2,40jt fullset",
-    upgrade: "Upgrade dari X3 NFC: Snapdragon 782G + OIS + cas 120W + 5G (layar tetap LCD 120Hz seperti X3 NFC, tanpa ultrawide)",
-    price: "±Rp2,40jt fullset · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/128 fullset nominus nego, Maguwoharjo; waspada unit Rp1,80jt IMEI belum aktif & varian 12/256 LCD gantian)",
-    trap: "Bedakan Z7 vs Z7x: Z7x (Snapdragon 695, baterai 6.000 mAh 80W, 8/256 unit only Rp2,30–2,50jt) bila storage lebih penting. Cek IMEI aktif & LCD ori.",
-    scores: { kamera: 7.5, baterai: 8.5, performa: 9 },
-    specs: { "Layar": "6,64\" LCD 120Hz, Full HD+ (bukan AMOLED)",
-             "Chipset": "Qualcomm Snapdragon 782G — 5G",
-             "RAM / Storage": "8 GB / 128 GB",
-             "Kamera": "64 MP OIS + 2 MP; depan 16 MP (tanpa ultrawide)",
-             "Baterai": "5.000 mAh, fast charging 120W — tercepat di daftar ini",
-             "Lainnya": "5G, fullset di listing patokan" },
-    plus: ["Performa kencang + cas 120W tercepat di kelasnya", "Kamera utama sudah OIS", "Listing patokan fullset nominus"],
-    minus: ["Layar LCD, bukan AMOLED", "Storage 128 GB, tanpa ultrawide"],
-    cocok: "Performa + charging kilat buat harian/game, tidak masalah layar LCD." },
-  { id: "realme-11-pro-5g", name: "Realme 11 Pro 5G (bekas)", budget: "Budget ±Rp2,5 jt (bekas)",
-    priceShort: "±Rp2,50jt unit only",
-    upgrade: "Upgrade dari X3 NFC: AMOLED melengkung + kamera 100MP OIS + cas 67W + 5G + Dimensity 7050 (turun: tanpa microSD, unit only perlu cas)",
-    price: "±Rp2,50jt unit only · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/256 resmi unit only Yogyakarta 30 Nov; listing lain Rp2,75jt 23 Des)",
-    trap: "Unit only = siapkan cas 67W sendiri. Pastikan 11 Pro 5G, bukan 11 Pro+ (lebih mahal) / 11 4G. Cek layar melengkung ori & IMEI.",
-    scores: { kamera: 8.5, baterai: 8, performa: 8 },
-    specs: { "Layar": "6,7\" AMOLED melengkung 120Hz, Full HD+",
-             "Chipset": "MediaTek Dimensity 7050 — 5G",
-             "RAM / Storage": "8 GB / 256 GB, tanpa microSD",
-             "Kamera": "100 MP OIS + 2 MP; depan 16 MP (tanpa ultrawide)",
-             "Baterai": "5.000 mAh, fast charging 67W",
-             "Lainnya": "5G, NFC, speaker stereo" },
-    plus: ["Kamera 100MP OIS + layar AMOLED melengkung terasa premium", "Cas 67W dua kali X3 NFC, performa naik nyata"],
-    minus: ["Tanpa ultrawide & microSD", "Harga patokan unit only — cas beli terpisah"],
-    cocok: "Kamera + layar premium + cas ngebut, asal dapat cas yang benar." },
-  { id: "samsung-a34-5g", name: "Samsung Galaxy A34 5G (bekas)", budget: "Budget ±Rp2,5 jt (bekas, mepet)",
-    priceShort: "±Rp2,50jt mepet",
-    upgrade: "Upgrade dari X3 NFC: AMOLED + kamera OIS + IP67 + 5G + Dimensity 1080 (turun: cas 25W vs 33W; harga Jogja mepet)",
-    price: "±Rp2,50jt mepet · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/128 fullset garansi toko Rp2,499jt; median DIY Rp2,80jt — unit normal 8/256 ±Rp2,6–2,9jt, harus nego/pilih 8/128)",
-    trap: "Unit Rp2,2jt adalah gantian LCD + fingerprint off — abaikan. Cek layar ori AMOLED, shadow, IMEI SEIN.",
-    scores: { kamera: 8, baterai: 8, performa: 7.5 },
+             "Chipset": "MediaTek Dimensity 7050 (6nm)",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 256 GB",
+             "microSD": "✅ Ada — hybrid (berbagi slot SIM), maks 2TB",
+             "Kamera": "50 MP Sony LYT-600 OIS + 8 MP ultrawide + 2 MP makro; depan 16 MP",
+             "Baterai": "5.000 mAh",
+             "Cas": "67W SUPERVOOC",
+             "Lainnya": "NFC, speaker stereo, IP54" },
+    plus: ["Paket paling seimbang: OIS + ultrawide + cas 67W + microSD + 5G", "Listing fullset nominus nyata pas di budget Jogja", "Performa naik nyata dari X3 NFC buat game harian"],
+    minus: ["Harga mepet plafon Rp3jt untuk unit fullset", "MicroSD hybrid: pilih SIM kedua atau microSD"],
+    cocok: "Semua aspek bagus sekaligus — gaming, kamera, cas — tanpa kompromi besar." },
+  { id: "samsung-a34-5g", name: "Samsung Galaxy A34 5G (bekas)", budget: "Budget maks Rp3 jt (bekas)",
+    priceShort: "Rp2,50–3,00jt",
+    upgrade: "Upgrade dari X3 NFC: AMOLED + kamera OIS + IP67 + 5G + Dimensity 1080 + microSD (turun: cas 25W vs 33W, speaker mono, baterai 5.000 vs 5.160 mAh tipis)",
+    price: "Rp2,50–3,00jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (median DIY Rp2,80jt; 8/128 fullset garansi toko Rp2,499jt, 8/256 batangan Bantul Rp2,60jt nego, segel fullset Rp2,80jt; unit gantian LCD Rp2,20jt — abaikan)",
+    trap: "Unit murah bisa gantian LCD + fingerprint off — cek layar ori AMOLED, shadow/burn-in, IMEI SEIN. Varian 8/128 vs 8/256 beda harga.",
+    scores: { gaming: 8, baterai: 8, cas: 4.5, kamera: 8.5, microsd: 8 },
     specs: { "Layar": "6,6\" Super AMOLED 120Hz, Full HD+",
-             "Chipset": "MediaTek Dimensity 1080 — 5G",
-             "RAM / Storage": "8 GB / 128–256 GB, microSD bisa ditambah",
+             "Chipset": "MediaTek Dimensity 1080 (6nm)",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 128–256 GB",
+             "microSD": "✅ Ada — hybrid (berbagi slot SIM), maks 1TB",
              "Kamera": "48 MP OIS + 8 MP ultrawide + 5 MP makro; depan 13 MP",
-             "Baterai": "5.000 mAh, fast charging 25W",
-             "Lainnya": "IP67, NFC, 5G, update Samsung panjang" },
-    plus: ["AMOLED + OIS + IP67 + update panjang, upgrade jelas dari X3 NFC", "Ada unit fullset garansi toko pas di budget"],
-    minus: ["Median Jogja Rp2,80jt — harga mepet, varian 8/128 di budget", "Cas 25W lebih lambat, speaker mono"],
-    cocok: "Samsung awet bertahun-tahun bila dapat unit Rp2,5jt yang sehat." }
+             "Baterai": "5.000 mAh",
+             "Cas": "25W (kompromi: lebih lambat dari X3 NFC)",
+             "Lainnya": "IP67, NFC, update Samsung panjang, speaker mono" },
+    plus: ["AMOLED + OIS + IP67 + update panjang, upgrade jelas dari X3 NFC", "Median Jogja Rp2,80jt — masuk budget dengan pilihan unit banyak"],
+    minus: ["Cas 25W paling lambat di daftar bareng A25", "Speaker mono (X3 NFC stereo)"],
+    cocok: "Samsung awet bertahun-tahun, kamera + ketahanan air, rela cas pelan." },
+  { id: "poco-m7-pro-5g", name: "Poco M7 Pro 5G (bekas)", budget: "Budget maks Rp3 jt (bekas, mepet)",
+    priceShort: "±Rp2,90jt batangan",
+    upgrade: "Upgrade dari X3 NFC: AMOLED + kamera OIS + baterai 5.110mAh + cas 45W + 5G + microSD (turun: tanpa ultrawide, microSD hybrid)",
+    price: "±Rp2,90jt batangan mepet · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/256 batangan mulus segel Sleman Rp2,90jt; hp+dus tanpa charger Rp3,20jt, fullset Rp3,25–3,30jt — harus nego/batangan agar ≤Rp3jt)",
+    trap: "Harga fullset di atas budget — jangan dipaksakan. Pastikan M7 Pro 5G (Dimensity 7025-Ultra), bukan M6 Pro 4G. Batangan = siapkan cas 45W sendiri.",
+    scores: { gaming: 7.8, baterai: 8.2, cas: 7, kamera: 8.5, microsd: 8 },
+    specs: { "Layar": "6,67\" AMOLED 120Hz, Full HD+",
+             "Chipset": "MediaTek Dimensity 7025-Ultra (6nm)",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 256 GB",
+             "microSD": "✅ Ada — hybrid (SIM atau microSD)",
+             "Kamera": "50 MP Sony IMX882 OIS + 2 MP depth; depan 20 MP (tanpa ultrawide)",
+             "Baterai": "5.110 mAh",
+             "Cas": "45W turbo charging",
+             "Lainnya": "NFC, speaker stereo, IP64" },
+    plus: ["Kamera OIS sensor Sony + baterai sedikit di atas 5.000mAh", "Model lebih baru (2025) — umur baterai & update lebih panjang"],
+    minus: ["Realistis ≤Rp3jt hanya batangan/nego keras", "Tanpa ultrawide, cas 45W bukan 67W"],
+    cocok: "Kamera OIS + model muda, asal dapat unit batangan/nego yang sehat." },
+  { id: "tecno-pova-6-pro-5g", name: "Tecno Pova 6 Pro 5G (bekas)", budget: "Budget maks Rp3 jt (bekas)",
+    priceShort: "Rp2,75–2,90jt",
+    upgrade: "Upgrade dari X3 NFC: baterai 6.000mAh + cas 70W + AMOLED + RAM 12GB + 5G + microSD dedicated (turun: chipset gaming kelas entry, kamera tanpa OIS/ultrawide)",
+    price: "Rp2,75–2,90jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (12/256: Rp2,75jt batangan Kulon Progo, Rp2,90jt hp+cas Berbah Sleman lecet pemakaian)",
+    trap: "Jangan tertukar Pova 6 base (4G Helio G99) — wajib yang Pro 5G. Listing patokan batangan/hp+cas, cek cas 70W ikut atau tidak.",
+    scores: { gaming: 6.5, baterai: 10, cas: 9.5, kamera: 7, microsd: 10 },
+    specs: { "Layar": "6,78\" AMOLED 120Hz, Full HD+",
+             "Chipset": "MediaTek Dimensity 6080 (6nm) — gaming kelas entry (kompromi)",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "12 GB / 256 GB",
+             "microSD": "✅ Ada — slot dedicated (terpisah dari SIM)",
+             "Kamera": "108 MP (tanpa OIS) + 2 MP; depan 32 MP (tanpa ultrawide)",
+             "Baterai": "6.000 mAh — terbesar di daftar ini",
+             "Cas": "70W — tercepat di daftar ini",
+             "Lainnya": "NFC, IP53, speaker stereo" },
+    plus: ["Baterai 6.000mAh + cas 70W + RAM 12GB + microSD dedicated", "Brand lokal Tecno, harga Jogja masuk budget"],
+    minus: ["Dimensity 6080 gaming-nya paling entry bareng kelasnya — bukan buat game berat rata kanan", "Kamera tanpa OIS/ultrawide, unit patokan batangan"],
+    cocok: "Baterai badak + cas kilat buat kerja/ngojek seharian, game secukupnya." },
+  { id: "iqoo-z9x-5g", name: "iQOO Z9x 5G (bekas)", budget: "Budget maks Rp3 jt (bekas)",
+    priceShort: "±Rp2,70jt fullset 8/128",
+    upgrade: "Upgrade dari X3 NFC: Snapdragon 6 Gen 1 efisien + baterai 6.000mAh + cas 44W + 5G + microSD (layar tetap LCD 120Hz seperti X3 NFC, kamera tanpa OIS/ultrawide, storage 128GB)",
+    price: "±Rp2,70jt fullset · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (8/128 fullset like new Yogyakarta Rp2,70jt; varian 8/256 fullset Rp3,10–3,25jt di atas budget)",
+    trap: "Ambil varian 8/128 agar masuk budget, microSD buat ekspansi. Bedakan Z9x vs Z9 (lebih mahal) vs Z7/Z7x (lebih tua). Cek IMEI aktif.",
+    scores: { gaming: 7, baterai: 10, cas: 6.5, kamera: 6.5, microsd: 8 },
+    specs: { "Layar": "6,72\" IPS LCD 120Hz, Full HD+ (bukan AMOLED)",
+             "Chipset": "Qualcomm Snapdragon 6 Gen 1 (4nm) — efisien",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 128 GB (varian patokan di budget)",
+             "microSD": "✅ Ada — hybrid (SIM atau microSD), maks 1TB",
+             "Kamera": "50 MP (tanpa OIS) + 2 MP depth; depan 8 MP (tanpa ultrawide)",
+             "Baterai": "6.000 mAh",
+             "Cas": "44W FlashCharge",
+             "Lainnya": "NFC, speaker stereo, IP64, jack 3,5mm" },
+    plus: ["Baterai 6.000mAh + chipset 4nm irit, fullset like new di budget", "MicroSD maks 1TB menolong storage 128GB"],
+    minus: ["Layar LCD, kamera paling sederhana di daftar", "8/256 di atas budget Jogja"],
+    cocok: "Baterai awet + performa efisien buat harian/game ringan-menengah." },
+  { id: "samsung-a25-5g", name: "Samsung Galaxy A25 5G (bekas)", budget: "Budget maks Rp3 jt (bekas)",
+    priceShort: "Rp2,60–3,00jt",
+    upgrade: "Upgrade dari X3 NFC: AMOLED 120Hz + kamera OIS + ultrawide + 5G + microSD (turun: cas 25W vs 33W, chipset gaming kelas entry, baterai 5.000 vs 5.160 mAh tipis)",
+    price: "Rp2,60–3,00jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (median DIY Rp3,00jt; 8/256 unit only Rp2,70jt, fullset lecet sedikit Rp3,00jt beberapa listing, 8/128 fullset Rp2,60jt)",
+    trap: "Cek layar Super AMOLED ori (shadow), IMEI SEIN, dan cas: paket Samsung tidak termasuk adaptor — siapkan cas 25W. Varian 8/128 vs 8/256.",
+    scores: { gaming: 6.8, baterai: 8, cas: 4.5, kamera: 8, microsd: 8 },
+    specs: { "Layar": "6,5\" Super AMOLED 120Hz, Full HD+",
+             "Chipset": "Samsung Exynos 1280 (5nm) — gaming kelas entry (kompromi)",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 128–256 GB",
+             "microSD": "✅ Ada — hybrid (berbagi slot SIM), maks 1TB",
+             "Kamera": "50 MP OIS + 8 MP ultrawide + 2 MP makro; depan 13 MP",
+             "Baterai": "5.000 mAh",
+             "Cas": "25W (kompromi: lebih lambat dari X3 NFC, adaptor beli terpisah)",
+             "Lainnya": "NFC, speaker stereo, jack 3,5mm" },
+    plus: ["Kamera OIS + ultrawide + AMOLED Samsung di plafon budget", "Listing fullset nyata Rp3,00jt di Jogja"],
+    minus: ["Gaming + cas terlemah di daftar — kompromi dinyatakan", "Harga median persis plafon Rp3jt"],
+    cocok: "Kamera + layar Samsung + microSD, gaming/cas bukan prioritas utama." }
 ];
 var LAPTOP_MODELS = [
   { id: "thinkpad-x390", name: "Lenovo ThinkPad X390 (bekas)", budget: "Budget ±Rp3,5 jt (bekas, mepet)",
@@ -1942,9 +1995,11 @@ function gadgetCompareHTML(a, b, kindLabel) {
    Ganti pasangan A/B -> skor, pemenang per aspek, dan alasan berubah. */
 var CONCLUSION_ASPECTS = {
   hp: [
-    { key: "kamera", label: "📸 Kamera", weight: 0.35, spec: "Kamera" },
-    { key: "baterai", label: "🔋 Baterai", weight: 0.35, spec: "Baterai" },
-    { key: "performa", label: "⚡ Performa harian", weight: 0.30, spec: "Chipset" }
+    { key: "gaming", label: "🎮 Gaming", weight: 0.35, spec: "Chipset" },
+    { key: "baterai", label: "🔋 Baterai", weight: 0.20, spec: "Baterai" },
+    { key: "kamera", label: "📸 Kamera", weight: 0.20, spec: "Kamera" },
+    { key: "cas", label: "⚡ Cas cepat", weight: 0.15, spec: "Cas" },
+    { key: "microsd", label: "💾 microSD", weight: 0.10, spec: "microSD" }
   ],
   laptop: [
     { key: "kuliah", label: "🎓 Kuliah UT", weight: 0.40, spec: "RAM" },
@@ -1975,7 +2030,7 @@ function gadgetConclusionHTML(a, b, kind) {
   var winner = scoreA > scoreB ? a : b;
   var loser = winner === a ? b : a;
   var needLabel = kind === "hp"
-    ? "kamera, baterai & performa harianmu"
+    ? "gaming, baterai, kamera, cas cepat & microSD-mu"
     : "kuliah UT, multitasking & portabilitasmu";
   var lines = aspects.map(function (asp) {
     var va = Number(a.scores[asp.key]) || 0, vb = Number(b.scores[asp.key]) || 0;
@@ -2028,7 +2083,7 @@ function renderGadget() {
   fillGadgetSelect($("#hpCompareB"), HP_MODELS, "— Pilih Kandidat B —", pick.hpB);
   fillGadgetSelect($("#laptopCompareA"), LAPTOP_MODELS, "— Pilih Kandidat A —", pick.laptopA);
   fillGadgetSelect($("#laptopCompareB"), LAPTOP_MODELS, "— Pilih Kandidat B —", pick.laptopB);
-  var baseEl = $("#currentPhoneNote"); if (baseEl) baseEl.textContent = "📱 HP kamu sekarang: " + (state.currentPhone || "Poco X3 NFC") + " (Snapdragon 732G · IPS 120Hz · 64MP · 5.160mAh 33W · NFC · stereo). Semua kandidat di bawah dipilih sebagai upgrade nyata dari HP ini — aspek yang turun ditandai di label ⬆️ tiap kandidat.";
+  var baseEl = $("#currentPhoneNote"); if (baseEl) baseEl.textContent = "📱 HP kamu sekarang: " + (state.currentPhone || "Poco X3 NFC") + " (Snapdragon 732G · IPS 120Hz · 64MP · 5.160mAh 33W · NFC · stereo). Semua kandidat di bawah wajib 5G + slot microSD + baterai ≥5.000mAh dan dipilih sebagai upgrade nyata dari HP ini — aspek yang turun/kompromi ditandai di label ⬆️ tiap kandidat.";
   var hpA = gadgetModel(HP_MODELS, pick.hpA), hpB = gadgetModel(HP_MODELS, pick.hpB);
   var lapA = gadgetModel(LAPTOP_MODELS, pick.laptopA), lapB = gadgetModel(LAPTOP_MODELS, pick.laptopB);
   $("#hpCompare").innerHTML = gadgetCompareHTML(hpA, hpB, "HP");
@@ -2276,6 +2331,7 @@ function applyServerState(serverState) {
   delete s.bahan;
   if (!s.roadmap || typeof s.roadmap !== "object" || Array.isArray(s.roadmap)) s.roadmap = {};
   sanitizeRoadmapAmounts(s);
+  if (applyHpBudgetV14(s)) syncPending = true; /* persist migrasi budget HP ke D1 */
   s.geminiKey = localKey; /* key tetap lokal perangkat ini */
   state = s;
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
@@ -2354,6 +2410,7 @@ function initData() {
       if (!data.gadgetPick) data.gadgetPick = defaultState().gadgetPick;
       if (!data.roadmap || typeof data.roadmap !== "object" || Array.isArray(data.roadmap)) data.roadmap = {};
       sanitizeRoadmapAmounts(data);
+      applyHpBudgetV14(data);
       state = data; ensureToday(); save(); renderAll(); /* save() = sinkron ke database */
       toast("Import berhasil ⬆️", "Data dari file cadangan sudah dimuat.", "🗄️");
     }).catch(function () {

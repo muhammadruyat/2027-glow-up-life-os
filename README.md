@@ -44,7 +44,7 @@ config production + preview Pages project. Tidak ada secret di repo.
 | `index.html` + `style.css` + `app.js` | Aplikasi SPA (Chart.js via CDN opsional, ada fallback canvas) |
 | `manifest.webmanifest` | Manifest PWA |
 | `icon.svg` | Ikon aplikasi (SVG teks) |
-| `sw.js` | Service worker: cache shell v12, network-first, `/api/*` tidak pernah di-cache |
+| `sw.js` | Service worker: cache shell v14, network-first, `/api/*` tidak pernah di-cache |
 | `_worker.js` | Pages Functions tanpa login: `/api/health`, `GET/PUT /api/state` (satu state bersama di D1) |
 | `wrangler.jsonc` | Konfigurasi Pages + binding D1 `DB` |
 | `migrations/0001_init.sql` | Skema D1 lama (akun, tidak lagi dipakai sejak v9) |
@@ -99,35 +99,37 @@ config production + preview Pages project. Tidak ada secret di repo.
   termuat, fallback canvas sederhana), program 2 fase, checklist skincare
   pagi/siang/malam/eksfoliasi Rabu & Minggu
   (Cetaphil/Facetology/Azarine/Elformula).
-- **Target Gadget & Kuliah UT (harga second Jogja v12)** — per kategori
+- **Target Gadget & Kuliah UT (harga second Jogja v14)** — per kategori
   ada 2 dropdown (Kandidat A & Kandidat B) untuk HP dan untuk laptop;
-  spek detail (layar/chipset/RAM/storage/kamera/baterai untuk HP;
-  CPU/RAM/storage/layar/bobot/port untuk laptop) + kelebihan/kekurangan/
-  cocok-untuk + jebakan varian hanya tampil setelah memilih, tabel
-  berdampingan, dan panel **Kesimpulan** di kanan (mobile: di bawah
-  tabel) yang dinamis mengikuti pasangan terpilih — dihitung dari skor
-  atribut terstruktur (HP: kamera 35% / baterai 35% / performa 30%;
-  laptop: kuliah UT 40% / multitasking 35% / portabilitas 25%), bukan
-  teks statis. Tiap kandidat menampilkan **harga second Jogja hasil
-  deep research 23 Des 2026** (kisaran listing + platform FB
-  Marketplace Jogja/DIY + tanggal cek + catatan fullset/unit
-  only/nego/waspada); harga listing berubah-ubah, cek ulang saat COD.
-  Kandidat HP (realistis ≤±Rp2,5 jt): Redmi Note 12 Pro 5G
-  (Rp2,25–2,60jt), Poco X5 5G (Rp1,90–2,80jt), Infinix Note 40 base
-  4G ⚠️ (Rp2,30–2,40jt), Poco F4 5G (Rp2,20–2,50jt), iQOO Z7 5G
-  (±Rp2,40jt fullset), Poco M6 Pro 4G ⚠️ (Rp2,40–2,45jt fullset),
-  Samsung Galaxy A15 5G (±Rp2,50jt). Keluar karena di atas budget
-  Jogja: A35 5G (median Rp3,50jt), Poco X6 5G (Rp3,65jt), A34 5G &
-  Redmi Note 13 5G (median Rp2,80jt). Laptop (budget ±Rp3,5 jt):
-  ThinkPad X390 (Rp3,55–5,00jt, median base Rp3,65jt, target
-  Rp3,55jt), ThinkPad L480 (±Rp3,50jt), Dell Latitude 7490
-  (±Rp3,20jt), ThinkPad X395 Ryzen 5 Pro (Rp3,00–3,50jt, waspada
-  listing jauh di bawah pasar), ThinkPad X280 (±Rp3,40jt), ThinkPad
-  L490 FHD (±Rp3,80jt mepet, garansi). Keluar: T480/T490/Swift 3
-  Ryzen 5/Latitude 5410/EliteBook 840 G6 (median Jogja di atas
-  budget). Checklist COD tetap + pengingat cek IMEI/LCD bekas (HP)
-  dan layar FHD/CPU/baterai (laptop); budget target editable sinkron
-  ETA.
+  spek detail + kelebihan/kekurangan/cocok-untuk + jebakan varian
+  hanya tampil setelah memilih, tabel berdampingan, dan panel
+  **Kesimpulan** di kanan (mobile: di bawah tabel) yang dinamis
+  mengikuti pasangan terpilih — dihitung dari skor atribut
+  terstruktur (HP: gaming 35% / baterai 20% / kamera 20% / cas cepat
+  15% / microSD 10%; laptop: kuliah UT 40% / multitasking 35% /
+  portabilitas 25%), bukan teks statis. Tiap kandidat menampilkan
+  **harga second Jogja hasil riset ulang 23 Des 2026** (kisaran
+  listing + platform FB Marketplace Jogja/DIY + tanggal cek +
+  catatan fullset/batangan/nego/waspada); harga listing
+  berubah-ubah, cek ulang saat COD. Kandidat HP budget **maks
+  Rp3.000.000**, semua **wajib 5G + slot microSD + baterai
+  ≥5.000mAh** (spek microSD/5G terverifikasi per model; brand lokal
+  termasuk): Infinix GT 10 Pro 5G (Rp2,10–3,00jt, Dimensity 8050,
+  microSD dedicated), Realme 12+ 5G (Rp2,90–3,00jt fullset, OIS,
+  67W), Samsung Galaxy A34 5G (Rp2,50–3,00jt, median Rp2,80jt, cas
+  25W kompromi), Poco M7 Pro 5G (±Rp2,90jt batangan, mepet), Tecno
+  Pova 6 Pro 5G (Rp2,75–2,90jt, 6.000mAh 70W, chipset entry), iQOO
+  Z9x 5G 8/128 (±Rp2,70jt fullset, 6.000mAh), Samsung Galaxy A25 5G
+  (Rp2,60–3,00jt, OIS, cas 25W kompromi). Keluar: tanpa microSD
+  (Poco F3/F4/F5/X6 Pro/X5 Pro, iQOO Z7, Redmi Note 12 Pro 5G/13 Pro
+  5G, Realme 11 Pro, Infinix GT 20 Pro), 4G, dan di atas budget
+  Jogja (Poco X6 Rp3,50–3,85jt, A35, A54 normal, Reno 10 normal).
+  Target HP Rp3.000.000 sinkron Keuangan/Gadget/Roadmap (migrasi
+  sekali jalan v14; data keuangan lain tetap 0). Laptop (budget
+  ±Rp3,5 jt) tidak berubah: ThinkPad X390, L480, Dell Latitude 7490,
+  ThinkPad X395 Ryzen 5 Pro, X280, L490 FHD. Checklist COD +
+  cek tray microSD/sinyal 5G/IMEI/LCD bekas (HP) dan layar
+  FHD/CPU/baterai (laptop); budget target editable sinkron ETA.
 - **Roadmap (v10, nominal editable v11)** — tab rencana awal Des 2026–Jun 2027 dalam 6 periode
   (fondasi → HP → Maxim + nabung laptop → gym → laptop UT + ultah 20 →
   daftar + UKT UT), tampilan spreadsheet/timeline di desktop
