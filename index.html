@@ -10,7 +10,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div id="splash" role="status" aria-label="Memuat 2027 Glow-Up dan Life OS">
@@ -151,8 +151,9 @@ setTimeout(hide,1500);})();
 
     <!-- ================= KEUANGAN ================= -->
     <section class="view" id="view-keuangan">
-      <h2>💰 Keuangan</h2>
-      <p class="lead">Semua nominal bisa diedit langsung — surplus &amp; ETA target terhitung ulang seketika dan tersimpan otomatis.</p>
+      <span class="kicker">💰 Keuangan · emerald</span>
+      <h2>Keuangan</h2>
+      <p class="lead">Semua nominal bisa diedit langsung — surplus &amp; ETA target terhitung ulang seketika dan tersimpan otomatis. Uang beneran masuk/keluar? Tap tombol <b>Catat</b> di barisnya, saldo langsung berubah.</p>
 
       <div class="grid c2">
         <div class="card">
@@ -170,7 +171,7 @@ setTimeout(hide,1500);})();
 
         <div class="card">
           <h3>⚡ Quick Transaction</h3>
-          <p class="hint">Catat uang masuk/keluar di luar anggaran bulanan. Langsung mengubah saldo &amp; ETA.</p>
+          <p class="hint">Untuk uang masuk/keluar <b>di luar</b> baris anggaran di bawah (nominal bebas + catatan sendiri). Untuk gaji/kost/dll yang sudah ada barisnya, cukup tap tombol <b>Catat</b> di baris itu. Keduanya langsung mengubah saldo &amp; ETA dan masuk Riwayat Transaksi.</p>
           <div class="seg mb" role="group" aria-label="Jenis transaksi">
             <button type="button" id="qtIn" class="on">＋ Pemasukan</button>
             <button type="button" id="qtOut">－ Pengeluaran</button>
@@ -186,14 +187,16 @@ setTimeout(hide,1500);})();
           <div id="txList"><p class="muted small">Belum ada transaksi.</p></div>
         </div>
 
-        <div class="card">
+        <div class="card accent-emerald">
           <h3>📥 Pemasukan Bulanan</h3>
+          <p class="hint">Nominal di sini = rencana pemasukan per bulan (untuk surplus &amp; ETA). Pas uangnya <b>beneran masuk</b>, tap <b>＋ Catat</b> di baris itu — saldo naik sebesar nominalnya dan tercatat di Riwayat Transaksi.</p>
           <div id="incomeList"></div>
           <div class="btnrow mt"><button class="btn small" data-add-row="income">＋ Tambah pemasukan</button></div>
         </div>
 
-        <div class="card">
+        <div class="card accent-rose">
           <h3>📤 Pengeluaran Bulanan</h3>
+          <p class="hint">Nominal di sini = rencana pengeluaran per bulan. Pas uangnya <b>beneran keluar</b> (bayar kost, beli bensin, dll), tap <b>− Catat</b> di baris itu — saldo turun sebesar nominalnya. Nominal masih Rp0? Isi dulu, Rp0 tidak akan dicatat.</p>
           <div id="expenseList"></div>
           <div class="btnrow mt"><button class="btn small" data-add-row="expense">＋ Tambah pengeluaran</button></div>
         </div>
@@ -208,7 +211,8 @@ setTimeout(hide,1500);})();
 
     <!-- ================= DIET ================= -->
     <section class="view" id="view-diet">
-      <h2>🥗 Diet &amp; AI Food Scan</h2>
+      <span class="kicker">🥗 Diet · amber</span>
+      <h2>Diet &amp; AI Food Scan</h2>
       <p class="lead">Target harian: <b>1750 kkal</b> · protein <b>115 g</b> · air <b>3 L</b>. Timbang pakai SF-400, catat gramnya, nutrisi terhitung proporsional.</p>
 
       <div class="grid c2">
@@ -281,6 +285,25 @@ setTimeout(hide,1500);})();
       </div>
 
       <div class="card mt">
+        <h3>🧺 Kebutuhan Bahan</h3>
+        <p class="hint">Semua bahan untuk menu resep &amp; checklist belanja di bawah, dihitung <b>per minggu</b> lalu <b>sebulan = 4 minggu</b>. Jumlah kebutuhan dan harga per satuan bisa diedit — harga mulai <b>Rp0</b>, isi sesuai harga pasar/kota kamu, estimasi biaya langsung terhitung. Harga di sini tersinkron dengan harga di Checklist Belanja Mingguan.</p>
+        <div class="seg mb" role="group" aria-label="Tampilan kebutuhan bahan" id="bahanViewSeg">
+          <button type="button" data-bahan-view="1" class="on">Minggu 1</button>
+          <button type="button" data-bahan-view="2">Minggu 2</button>
+          <button type="button" data-bahan-view="3">Minggu 3</button>
+          <button type="button" data-bahan-view="4">Minggu 4</button>
+          <button type="button" data-bahan-view="month">Sebulan</button>
+        </div>
+        <div class="statgrid mb">
+          <div class="stat"><div class="v" id="bahanCostWeek">Rp0</div><div class="k">Estimasi biaya / minggu</div></div>
+          <div class="stat"><div class="v pos" id="bahanCostMonth">Rp0</div><div class="k">Estimasi biaya / sebulan (4 minggu)</div></div>
+        </div>
+        <p class="hint" id="bahanViewNote">Menampilkan kebutuhan Minggu 1.</p>
+        <div id="bahanList"></div>
+        <div class="btnrow mt"><button class="btn small" id="bahanAdd">＋ Tambah bahan</button></div>
+      </div>
+
+      <div class="card mt">
         <h3>👨‍🍳 Menu Resep Hemat &amp; Tinggi Protein</h3>
         <div class="chips" id="recipeFilter">
           <button class="chip on" data-rf="semua">Semua</button>
@@ -319,7 +342,8 @@ setTimeout(hide,1500);})();
 
     <!-- ================= GYM & SKINCARE ================= -->
     <section class="view" id="view-gym">
-      <h2>🏋️ Gym &amp; Skincare</h2>
+      <span class="kicker">🏋️ Gym ungu · 🧴 Skincare pink</span>
+      <h2>Gym &amp; Skincare</h2>
       <p class="lead">Latihan beban 3–4×/minggu + skincare konsisten = glow-up yang kelihatan. Catat berat tiap minggu, foto progress tiap bulan.</p>
 
       <div class="grid c2">
@@ -335,7 +359,7 @@ setTimeout(hide,1500);})();
           <div id="weightList" class="mt"></div>
         </div>
 
-        <div class="card">
+        <div class="card accent-pink">
           <h3>🧴 Checklist Skincare Hari Ini</h3>
           <p class="hint">Produk: Cetaphil (cleanser) · Facetology (sunscreen) · Azarine (serum/moisturizer) · Elformula (eksfoliasi).</p>
           <h3>🌅 Pagi (07.15)</h3><div id="skinPagi"></div>
@@ -379,7 +403,8 @@ setTimeout(hide,1500);})();
 
     <!-- ================= GADGET & UT ================= -->
     <section class="view" id="view-gadget">
-      <h2>📱 Target Gadget &amp; Kuliah UT</h2>
+      <span class="kicker">📱 Gadget &amp; UT · biru</span>
+      <h2>Target Gadget &amp; Kuliah UT</h2>
       <p class="lead">Budget di sini sinkron dengan ETA waterfall di Keuangan — ubah di mana saja, semua ikut berubah.</p>
 
       <div class="card mb">
@@ -437,7 +462,8 @@ setTimeout(hide,1500);})();
 
     <!-- ================= PUSAT PENGINGAT ================= -->
     <section class="view" id="view-pengingat">
-      <h2>⏰ Pusat Pengingat Web</h2>
+      <span class="kicker">⏰ Pengingat · rose</span>
+      <h2>Pusat Pengingat Web</h2>
       <p class="lead">Jadwal skincare harianmu, dengan hitung mundur hidup dan notifikasi browser.</p>
 
       <div class="card hero mb">
@@ -485,7 +511,7 @@ setTimeout(hide,1500);})();
 
 <div id="toasts" aria-live="polite"></div>
 
-<script src="app.js?v=5" defer></script>
+<script src="app.js?v=6" defer></script>
 
 
 

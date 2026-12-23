@@ -61,12 +61,21 @@ semua data pengguna tersimpan di `localStorage` browser masing-masing.
   nominalmu sendiri di tab Keuangan; resep, database nutrisi, panduan
   latihan/skincare, dan jadwal pengingat tetap tersedia.
 - **Keuangan** — semua nominal inline-editable, surplus & ETA terhitung
-  ulang real-time. Quick Transaction +/− dengan riwayat yang bisa dihapus.
+  ulang real-time. Setiap baris pemasukan/pengeluaran punya tombol
+  **＋ Catat / − Catat**: satu tap mencatat transaksi sebesar nominal
+  terbaru baris itu (berlabel nama baris) ke riwayat, saldo & ETA langsung
+  berubah; nominal Rp0 tidak dicatat (input difokuskan), dobel-tap cepat
+  tertahan jeda 900ms. Quick Transaction +/− tetap ada untuk nominal bebas,
+  riwayat bisa dihapus.
 - **ETA waterfall berurutan** — HP → Laptop UT → UKT UT (budget editable,
   mulai dari 0). Kekurangan kumulatif dibagi surplus dan dihitung mengalir
   dari tanggal hari ini. Saat data masih 0, statusnya "Menunggu data".
-- **Diet & AI Food Scan** — checklist belanja mingguan per kategori (harga
-  editable, total & progress terbeli), 8 resep dengan filter
+- **Diet & AI Food Scan** — **Kebutuhan Bahan** (sebelum buku resep): 16
+  bahan selaras resep/checklist dengan jumlah per minggu editable, tampilan
+  Minggu 1–4 dan total sebulan (4× mingguan), harga per satuan editable
+  mulai Rp0, estimasi biaya per minggu & sebulan otomatis, tersinkron dua
+  arah dengan harga checklist belanja. Checklist belanja mingguan per
+  kategori (harga editable, total & progress terbeli), 8 resep dengan filter
   sarapan/siang/malam/camilan, Timbang & Catat (nutrisi proporsional per
   100 g, database bisa diedit), preset 1-klik berbasis gram, log makanan
   sinkron ke dashboard. AI scan: tombol **Kamera Langsung** membuka

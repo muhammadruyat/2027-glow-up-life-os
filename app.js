@@ -114,6 +114,27 @@ function defaultState() {
       { cat: "Bumbu & Lainnya", name: "Minyak goreng 1 L", price: 0, done: false },
       { cat: "Bumbu & Lainnya", name: "Kecap + saus sambal", price: 0, done: false }
     ].map(function (s) { s.id = uid(); return s; }),
+    /* Kebutuhan bahan per minggu, selaras resep & checklist belanja.
+       qty = jumlah per minggu, price = harga per satuan (mulai 0).
+       match = kata kunci penghubung ke item checklist belanja. */
+    bahan: [
+      { name: "Dada ayam", qty: 1, unit: "kg", price: 0, match: "Dada ayam" },
+      { name: "Telur", qty: 1, unit: "papan", price: 0, match: "Telur" },
+      { name: "Tempe", qty: 4, unit: "papan", price: 0, match: "Tempe" },
+      { name: "Tahu", qty: 2, unit: "bungkus", price: 0, match: "Tahu" },
+      { name: "Ikan kembung / tongkol", qty: 0.5, unit: "kg", price: 0, match: "Ikan kembung" },
+      { name: "Beras", qty: 3, unit: "kg", price: 0, match: "Beras" },
+      { name: "Oatmeal", qty: 0.5, unit: "kg", price: 0, match: "Oatmeal" },
+      { name: "Kentang", qty: 1, unit: "kg", price: 0, match: "Kentang" },
+      { name: "Bayam / kangkung", qty: 3, unit: "ikat", price: 0, match: "Bayam" },
+      { name: "Wortel + buncis", qty: 0.5, unit: "kg", price: 0, match: "Wortel" },
+      { name: "Pisang", qty: 1, unit: "sisir", price: 0, match: "Pisang" },
+      { name: "Timun + tomat", qty: 1, unit: "paket", price: 0, match: "Timun" },
+      { name: "Bawang merah + putih", qty: 1, unit: "paket", price: 0, match: "Bawang" },
+      { name: "Cabai + bumbu dapur", qty: 1, unit: "paket", price: 0, match: "Cabai" },
+      { name: "Minyak goreng", qty: 1, unit: "L", price: 0, match: "Minyak goreng" },
+      { name: "Kecap + saus sambal", qty: 1, unit: "paket", price: 0, match: "Kecap" }
+    ].map(function (b) { b.id = uid(); return b; }),
     foods: [
       { id: uid(), name: "Nasi putih matang", kcal: 130, protein: 2.7 },
       { id: uid(), name: "Dada ayam matang", kcal: 165, protein: 31 },
@@ -322,12 +343,60 @@ function renderDashboard() {
 /* ---------- Keuangan ---------- */
 var qtType = 1;
 function moneyRowHTML(kind, r) {
-  return '<div class="rowline"><div class="grow"><input type="text" value="' + esc(r.label) +
-    '" data-row-label="' + kind + ":" + r.id + '" aria-label="Nama" style="min-height:48px"></div>' +
-    '<div style="width:148px;flex:0 0 148px"><div class="money-wrap"><span>Rp</span>' +
+  var isIn = kind === "income";
+  return '<div class="money-row"><div class="money-row-top"><div class="grow">' +
+    '<input type="text" value="' + esc(r.label) + '" data-row-label="' + kind + ":" + r.id +
+    '" aria-label="Nama ' + (isIn ? "pemasukan" : "pengeluaran") + '"></div>' +
+    '<button class="delbtn" data-row-del="' + kind + ":" + r.id + '" aria-label="Hapus baris ' + esc(r.label) + '">🗑</button></div>' +
+    '<div class="money-row-bottom"><div class="money-wrap"><span>Rp</span>' +
     '<input type="number" inputmode="numeric" min="0" step="1000" value="' + (Number(r.amount) || 0) +
-    '" data-row-amount="' + kind + ":" + r.id + '" aria-label="Nominal"></div></div>' +
-    '<button class="delbtn" data-row-del="' + kind + ":" + r.id + '" aria-label="Hapus baris">🗑</button></div>';
+    '" data-row-amount="' + kind + ":" + r.id + '" aria-label="Nominal ' + esc(r.label) + '"></div>' +
+    '<button type="button" class="catat-btn ' + kind + '" data-row-catat="' + kind + ":" + r.id +
+    '" aria-label="Catat ' + (isIn ? "pemasukan" : "pengeluaran") + " " + esc(r.label) + ' sekarang">' +
+    (isIn ? "＋ Catat" : "− Catat") + "</button></div></div>";
+}
+/* Tombol Catat langsung: satu tap mencatat transaksi sebesar nominal
+   TERBARU di baris itu (dibaca dari input, walau belum blur/change),
+   berlabel nama baris. Saldo & ETA berubah seketika lewat renderAll.
+   Nominal 0 tidak dicatat: input difokuskan + pesan jelas.
+   Anti dobel-tap: jeda 900ms per baris (tombol hasil render ulang pun
+   tetap tertahan guard ini), setelah itu bisa mencatat lagi. */
+var lastCatatAt = {};
+function recordRow(kind, id, btn) {
+  var key = kind + ":" + id, now = Date.now();
+  if (lastCatatAt[key] && now - lastCatatAt[key] < 900) return;
+  var row = state[kind].filter(function (r) { return r.id === id; })[0];
+  if (!row) return;
+  var amountInp = document.querySelector('[data-row-amount="' + key + '"]');
+  var labelInp = document.querySelector('[data-row-label="' + key + '"]');
+  if (labelInp && labelInp.value.trim()) row.label = labelInp.value.trim();
+  var amt = amountInp ? Math.max(0, num(amountInp.value)) : Math.max(0, Number(row.amount) || 0);
+  row.amount = amt;
+  if (!(amt > 0)) {
+    save();
+    if (amountInp) {
+      amountInp.classList.add("need-amount");
+      amountInp.scrollIntoView({ block: "center", behavior: "smooth" });
+      amountInp.focus();
+      if (amountInp.select) amountInp.select();
+      setTimeout(function () { amountInp.classList.remove("need-amount"); }, 1600);
+    }
+    toast("Nominal masih Rp0", "Isi nominal " + row.label + " dulu, baru tap Catat — Rp0 tidak dicatat.", "⚠️");
+    return;
+  }
+  lastCatatAt[key] = now;
+  if (btn) btn.disabled = true;
+  var isIn = kind === "income";
+  state.transactions.push({
+    id: uid(), amount: isIn ? amt : -amt, note: row.label,
+    at: new Date().toISOString()
+  });
+  save(); renderAll();
+  var saldoEl = $("#finSaldo");
+  if (saldoEl) { saldoEl.classList.remove("flash"); void saldoEl.offsetWidth; saldoEl.classList.add("flash"); }
+  toast((isIn ? "📥 " : "📤 ") + row.label + " tercatat " + (isIn ? "+" : "−") + rp(amt),
+    "Saldo sekarang " + rp(saldoNow()) + ". ETA target ikut diperbarui. Salah catat? Hapus di Riwayat Transaksi.",
+    isIn ? "📥" : "📤");
 }
 function renderFinance() {
   $("#saldoAwal").value = Number(state.saldoAwal) || 0;
@@ -375,6 +444,12 @@ function bindMoneyRows() {
       var p = btn.getAttribute("data-row-del").split(":");
       state[p[0]] = state[p[0]].filter(function (r) { return r.id !== p[1]; });
       save(); renderAll();
+    };
+  });
+  $$("[data-row-catat]").forEach(function (btn) {
+    btn.onclick = function () {
+      var p = btn.getAttribute("data-row-catat").split(":");
+      recordRow(p[0], p[1], btn);
     };
   });
 }
@@ -504,6 +579,7 @@ function renderDiet() {
       };
     });
   }
+  renderBahan();
   renderRecipes(recipeFilter);
   renderShopping();
   renderFoodDb();
@@ -525,6 +601,78 @@ function renderRecipes(filter) {
     btn.onclick = function () {
       var r = RECIPES[Number(btn.getAttribute("data-recipe-add"))];
       addFood(r.name, 0, r.kcal, r.protein);
+    };
+  });
+}
+/* ---------- Kebutuhan Bahan ----------
+   Jumlah per minggu (editable) x 4 = sebulan. Harga per satuan
+   (mulai Rp0) x jumlah = estimasi biaya. Harga tersinkron dua arah
+   dengan Checklist Belanja: harga checklist = biaya bahan seminggu. */
+var bahanView = "1"; /* "1".."4" = minggu ke-n, "month" = sebulan */
+function bahanWeekCost(b) { return (Number(b.qty) || 0) * (Number(b.price) || 0); }
+function bahanTotals() {
+  var week = (state.bahan || []).reduce(function (a, b) { return a + bahanWeekCost(b); }, 0);
+  return { week: week, month: week * 4 };
+}
+function fmtQty(n) { return String(Math.round(n * 100) / 100).replace(".", ","); }
+function syncBahanToShopping(b) {
+  if (!b.match) return;
+  var item = state.shopping.filter(function (x) { return x.name.indexOf(b.match) >= 0; })[0];
+  if (item) item.price = Math.round(bahanWeekCost(b));
+}
+function syncShoppingToBahan(item) {
+  var b = (state.bahan || []).filter(function (x) { return x.match && item.name.indexOf(x.match) >= 0; })[0];
+  if (b && Number(b.qty) > 0) b.price = Math.round((Number(item.price) || 0) / Number(b.qty));
+}
+function renderBahan() {
+  if (!Array.isArray(state.bahan)) state.bahan = defaultState().bahan;
+  var month = bahanView === "month", mult = month ? 4 : 1;
+  $$("#bahanViewSeg [data-bahan-view]").forEach(function (btn) {
+    btn.classList.toggle("on", btn.getAttribute("data-bahan-view") === bahanView);
+    btn.onclick = function () { bahanView = btn.getAttribute("data-bahan-view"); renderBahan(); };
+  });
+  var tot = bahanTotals();
+  $("#bahanCostWeek").textContent = rp(tot.week);
+  $("#bahanCostMonth").textContent = rp(tot.month);
+  $("#bahanViewNote").textContent = month
+    ? "Menampilkan total sebulan (4 minggu): jumlah & biaya = 4× kebutuhan seminggu. Edit jumlah/harga di tampilan Minggu 1–4."
+    : "Menampilkan kebutuhan Minggu " + bahanView + " — sama tiap minggu, jadi sebulan tinggal dikali 4. Jumlah & harga bisa diedit langsung.";
+  $("#bahanList").innerHTML = state.bahan.map(function (b) {
+    var qtyShown = (Number(b.qty) || 0) * mult;
+    return '<div class="bahan-row"><div class="bahan-row-top"><div class="grow">' +
+      '<input type="text" value="' + esc(b.name) + '" data-bahan-name="' + b.id + '" aria-label="Nama bahan"></div>' +
+      '<button class="delbtn" data-bahan-del="' + b.id + '" aria-label="Hapus bahan ' + esc(b.name) + '">🗑</button></div>' +
+      '<div class="bahan-grid">' +
+      '<div class="field"><label class="flabel">Jumlah / minggu</label><div class="bahan-qty">' +
+      '<input type="number" inputmode="decimal" min="0" step="0.5" value="' + (Number(b.qty) || 0) +
+      '" data-bahan-qty="' + b.id + '" aria-label="Jumlah ' + esc(b.name) + ' per minggu">' +
+      '<input type="text" value="' + esc(b.unit || "") + '" data-bahan-unit="' + b.id + '" aria-label="Satuan ' + esc(b.name) + '"></div></div>' +
+      '<div class="field"><label class="flabel">Harga per satuan</label><div class="money-wrap"><span>Rp</span>' +
+      '<input type="number" inputmode="numeric" min="0" step="500" value="' + (Number(b.price) || 0) +
+      '" data-bahan-price="' + b.id + '" aria-label="Harga per satuan ' + esc(b.name) + '"></div></div></div>' +
+      '<div class="bahan-sub"><span>Kebutuhan ' + (month ? "sebulan" : "Minggu " + bahanView) + ": <b>" +
+      fmtQty(qtyShown) + " " + esc(b.unit || "") + '</b></span><span>Estimasi: <b>' +
+      rp(bahanWeekCost(b) * mult) + "</b></span></div></div>";
+  }).join("");
+  function bind(attr, fn) {
+    $$("[" + attr + "]").forEach(function (inp) {
+      inp.onchange = function () {
+        var b = state.bahan.filter(function (x) { return x.id === inp.getAttribute(attr); })[0];
+        if (!b) return;
+        fn(b, inp);
+        syncBahanToShopping(b);
+        save(); renderDiet();
+      };
+    });
+  }
+  bind("data-bahan-name", function (b, inp) { b.name = inp.value.trim() || b.name; });
+  bind("data-bahan-qty", function (b, inp) { b.qty = Math.max(0, num(inp.value)); });
+  bind("data-bahan-unit", function (b, inp) { b.unit = inp.value.trim(); });
+  bind("data-bahan-price", function (b, inp) { b.price = Math.max(0, num(inp.value)); });
+  $$("[data-bahan-del]").forEach(function (btn) {
+    btn.onclick = function () {
+      state.bahan = state.bahan.filter(function (x) { return x.id !== btn.getAttribute("data-bahan-del"); });
+      save(); renderDiet();
     };
   });
 }
@@ -560,7 +708,7 @@ function renderShopping() {
   $$("[data-shop-price]").forEach(function (inp) {
     inp.onchange = function () {
       var s = state.shopping.filter(function (x) { return x.id === inp.getAttribute("data-shop-price"); })[0];
-      if (s) { s.price = Math.max(0, num(inp.value)); save(); renderShopping(); }
+      if (s) { s.price = Math.max(0, num(inp.value)); syncShoppingToBahan(s); save(); renderDiet(); }
     };
   });
   $$("[data-shop-del]").forEach(function (btn) {
@@ -572,13 +720,13 @@ function renderShopping() {
 }
 function renderFoodDb() {
   $("#foodDbList").innerHTML =
-    '<div class="rowline muted small"><div class="grow">Makanan</div><div style="width:86px;text-align:center">kkal/100g</div><div style="width:86px;text-align:center">protein/100g</div><div style="width:48px"></div></div>' +
+    '<div class="rowline muted small"><div class="grow">Makanan</div><div style="width:74px;flex:0 0 74px;text-align:center">kkal/100g</div><div style="width:74px;flex:0 0 74px;text-align:center">protein/100g</div><div style="width:48px"></div></div>' +
     state.foods.map(function (f) {
       return '<div class="rowline"><div class="grow"><input type="text" value="' + esc(f.name) +
         '" data-food-name="' + f.id + '" aria-label="Nama makanan"></div>' +
-        '<div style="width:86px;flex:0 0 86px"><input type="number" inputmode="numeric" min="0" step="1" value="' +
+        '<div style="width:74px;flex:0 0 74px"><input type="number" inputmode="numeric" min="0" step="1" value="' +
         f.kcal + '" data-food-kcal="' + f.id + '" aria-label="Kalori per 100 gram"></div>' +
-        '<div style="width:86px;flex:0 0 86px"><input type="number" inputmode="decimal" min="0" step="0.1" value="' +
+        '<div style="width:74px;flex:0 0 74px"><input type="number" inputmode="decimal" min="0" step="0.1" value="' +
         f.protein + '" data-food-protein="' + f.id + '" aria-label="Protein per 100 gram"></div>' +
         '<button class="delbtn" data-fooddb-del="' + f.id + '" aria-label="Hapus makanan">🗑</button></div>';
     }).join("");
@@ -805,6 +953,14 @@ function initDiet() {
       renderRecipes(recipeFilter);
     };
   });
+  $("#bahanAdd").onclick = function () {
+    var name = prompt("Nama bahan baru:");
+    if (!name) return;
+    var unit = prompt("Satuan (kg / papan / ikat / paket / L):", "kg") || "paket";
+    state.bahan.push({ id: uid(), name: name, qty: 1, unit: unit, price: 0, match: "" });
+    save(); renderDiet();
+    toast("Bahan ditambahkan 🧺", "Atur jumlah per minggu & harga per satuannya di daftar Kebutuhan Bahan.", "🧺");
+  };
   $("#shopAdd").onclick = function () {
     var name = prompt("Nama item belanja baru:");
     if (!name) return;
