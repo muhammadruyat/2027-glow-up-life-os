@@ -1,5 +1,5 @@
 {
-  // 2027 Glow-Up & Life OS — konfigurasi Cloudflare Pages (v10, tanpa login)
+  // 2027 Glow-Up & Life OS — konfigurasi Cloudflare Pages (v11, tanpa login)
   // Project Git-connected: production branch "main", tanpa build command,
   // output root (".") sehingga _worker.js ikut ter-deploy sebagai
   // Pages Functions (advanced mode).

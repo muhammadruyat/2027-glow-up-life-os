@@ -1,5 +1,5 @@
 /* ============================================================
-   2027 Glow-Up & Life OS — redesign v6 · bahan list v7 · dropdown gadget + D1 v8 · roadmap v10
+   2027 Glow-Up & Life OS — redesign v6 · bahan list v7 · dropdown gadget + D1 v8 · roadmap v10 · nominal editable v11
    Aurora glass, kartu berlapis depth, aksen warna per kategori:
    keuangan emerald · diet amber · gym ungu · skincare pink ·
    gadget biru · dashboard violet · pengingat rose.
@@ -443,3 +443,25 @@ input[type=email]{width:100%;min-height:48px;padding:11px 14px;border-radius:14p
   .rm-label{display:none}
   .rm-list{font-size:.9rem}
 }
+
+/* ---------- v11: nominal Roadmap editable inline ---------- */
+.rm-amount{display:inline-flex;align-items:center;gap:4px;max-width:100%;min-height:36px;
+  padding:3px 9px;margin:2px 1px;border-radius:999px;border:1px dashed rgba(52,211,153,.65);
+  background:rgba(52,211,153,.10);color:var(--text);font:inherit;font-weight:800;
+  cursor:pointer;overflow-wrap:anywhere;text-align:left;vertical-align:middle}
+.rm-amount:hover,.rm-amount:focus-visible{background:rgba(52,211,153,.2);outline:2px solid var(--accent2);outline-offset:1px}
+.rm-amount:active{transform:scale(.98)}
+.rm-derived{display:inline-flex;align-items:center;max-width:100%;padding:3px 9px;margin:2px 1px;
+  border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);
+  font-weight:800;overflow-wrap:anywhere;vertical-align:middle}
+.rm-editor{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;
+  padding:7px;margin:3px 0;border-radius:14px;border:1px solid rgba(52,211,153,.65);
+  background:rgba(6,10,19,.72);vertical-align:middle}
+.rm-editor-label{font-size:.78rem;font-weight:800;color:var(--accent2);width:100%}
+.rm-editor-rp{font-weight:800;color:var(--muted)}
+.rm-editor input{width:148px;max-width:52vw;min-height:46px;padding:8px 10px;border-radius:10px;
+  border:1px solid var(--line);background:var(--card);color:var(--text);
+  font-size:16px;font-weight:800}
+.rm-editor .btn{min-height:46px}
+#roadmapResetAmounts{min-height:48px}
+@media(prefers-reduced-motion:reduce){.rm-amount:active{transform:none}}

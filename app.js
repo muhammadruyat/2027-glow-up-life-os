@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v10).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v11).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -132,6 +132,7 @@ function defaultState() {
     weightLog: [],
     cod: {},
     roadmap: {}, /* centangan checklist Roadmap: { "2026-12:0": true, ... } */
+    roadmapAmounts: {}, /* override nominal Roadmap hasil edit pengguna (v11); kosong = plan awal */
     gadgetPick: { hp: "", hpA: "", hpB: "", laptop: "", laptopA: "", laptopB: "" },
     reminders: { pagi: true, siang: true, malam: true, eksfo: true },
     lastFired: {},
@@ -203,6 +204,17 @@ var REMINDERS = [
 ];
 
 /* ---------- State & penyimpanan ---------- */
+function sanitizeRoadmapAmounts(s) {
+  if (!s.roadmapAmounts || typeof s.roadmapAmounts !== "object" || Array.isArray(s.roadmapAmounts)) {
+    s.roadmapAmounts = {}; return s;
+  }
+  Object.keys(s.roadmapAmounts).forEach(function (k) {
+    var v = Number(s.roadmapAmounts[k]);
+    if (!isFinite(v) || v < 0) delete s.roadmapAmounts[k];
+    else s.roadmapAmounts[k] = Math.round(v);
+  });
+  return s;
+}
 var LS_KEY = "lifeos2027.v2"; /* kunci baru: data lama tidak dimuat, mulai dari 0 */
 var state = loadState();
 function loadState() {
@@ -215,6 +227,7 @@ function loadState() {
        bahan lama (harga/edit/sinkron v6) agar tidak error & tidak dipakai. */
     if (!s.gadgetPick || typeof s.gadgetPick !== "object") s.gadgetPick = d.gadgetPick;
     if (!s.roadmap || typeof s.roadmap !== "object" || Array.isArray(s.roadmap)) s.roadmap = {};
+    sanitizeRoadmapAmounts(s);
     if (!Array.isArray(s.targets) || !s.targets.length) s.targets = d.targets;
     if ("bahan" in s) {
       delete s.bahan;
@@ -338,19 +351,217 @@ function renderDashboard() {
   $("#dashNotifStatus").textContent = notifStatusText();
 }
 
-/* ---------- Roadmap Des 2026 – Jun 2027 (v10) ----------
-   Rencana awal pemilik, ditampilkan apa adanya sebagai peta arah.
-   Nominal/tanggal = estimasi hitungan awal, BUKAN data keuangan:
-   menampilkan roadmap tidak mengubah saldo/nominal apa pun (data
-   tetap 0 sampai diisi di Keuangan). Yang tersimpan ke state/D1
-   hanya centangan checklist (state.roadmap), tanpa login, state
-   yang sama dengan fitur lain. */
+/* ---------- Roadmap Des 2026 – Jun 2027 (v11: nominal editable) ----------
+   Satu sumber per konsep: teks roadmap memakai token {konsep} dan
+   nilainya dibaca dari ROADMAP_PLAN (plan awal) ditimpa override
+   state.roadmapAmounts hasil edit pengguna — nominal sama di banyak
+   bulan/checklist/milestone selalu berubah bersamaan.
+   PENTING: membuka/menampilkan roadmap TIDAK menyentuh data keuangan
+   (tetap 0). Sinkronisasi dengan Keuangan/target hanya terjadi saat
+   pengguna BENAR-BENAR mengedit (event edit di salah satu sisi):
+   - edit di Roadmap -> baris Keuangan/target terkait ikut berubah;
+   - edit di Keuangan/target -> override roadmap ikut berubah.
+   Render tidak pernah menyalin nilai Keuangan (yang bisa 0) ke roadmap.
+   Dana awal & saldo mulai adalah turunan yang tetap bisa diedit:
+   mengeditnya menyesuaikan prorate XL sebagai penyeimbang agar
+   danaAwal = prorate + sisa iServis dan
+   saldoMulai = danaAwal - SIM C - timbangan selalu klop.
+   Surplus murni turunan (gaji [+Maxim] - pengeluaran plan [-gym]),
+   tidak diedit langsung. Pengeluaran plan dasar Rp1.711.107 adalah
+   angka tersirat plan awal: gaji Rp3.175.387 - surplus Rp1.464.280.
+   Anggaran skincare tahap 1/2 sebelumnya tidak punya nominal plan,
+   jadi mulai Rp0 untuk diisi pengguna (tidak dikarang).
+   Reset nominal = hapus override (roadmap kembali plan awal) TANPA
+   mengubah data Keuangan; edit berikutnya di sisi mana pun
+   menyinkronkan lagi. Semua tersimpan di state/D1, tanpa login. */
+var ROADMAP_PLAN = {
+  prorateXL: 759535, sisaIServis: 510000, simC: 250000, timbanganSF400: 35000,
+  gajiXL: 3175387, pengeluaranPlan: 1711107, targetHP: 2500000,
+  maxim: 500000, topupMaxim: 50000, gym: 150000,
+  skincare1: 0, skincare2: 0, targetLaptop: 3500000, targetUKT: 3200000
+};
+var ROADMAP_AMOUNT_LABELS = {
+  danaAwal: "Dana awal", prorateXL: "Prorate XL", sisaIServis: "Sisa iServis",
+  simC: "SIM C", timbanganSF400: "Timbangan SF-400", saldoMulai: "Saldo mulai",
+  gajiXL: "Gaji XL", pengeluaranPlan: "Pengeluaran plan dasar",
+  surplusJan: "Surplus Jan 2027 (turunan)", surplusFeb: "Surplus Feb 2027 (turunan)",
+  surplusMar: "Surplus Mar 2027 (turunan)", targetHP: "Target HP",
+  maxim: "Maxim per bulan", topupMaxim: "Top-up awal Maxim", gym: "Gym per bulan",
+  skincare1: "Anggaran skincare tahap 1", skincare2: "Anggaran skincare tahap 2",
+  targetLaptop: "Target laptop UT", targetUKT: "Target daftar + UKT UT"
+};
+function roadmapAmount(key) {
+  if (key === "danaAwal") return roadmapAmount("prorateXL") + roadmapAmount("sisaIServis");
+  if (key === "saldoMulai") return roadmapAmount("danaAwal") - roadmapAmount("simC") - roadmapAmount("timbanganSF400");
+  if (key === "surplusJan") return roadmapAmount("gajiXL") - roadmapAmount("pengeluaranPlan");
+  if (key === "surplusFeb") return roadmapAmount("gajiXL") + roadmapAmount("maxim") - roadmapAmount("pengeluaranPlan");
+  if (key === "surplusMar") return roadmapAmount("surplusFeb") - roadmapAmount("gym");
+  var ov = (state.roadmapAmounts && typeof state.roadmapAmounts === "object") ? state.roadmapAmounts[key] : undefined;
+  var v = (ov === undefined || ov === null) ? ROADMAP_PLAN[key] : Number(ov);
+  return isFinite(v) && v >= 0 ? Math.round(v) : 0;
+}
+function roadmapIsDerived(key) {
+  return key === "surplusJan" || key === "surplusFeb" || key === "surplusMar";
+}
+/* Token nominal di teks roadmap: {konsep}, {±konsep}, {±konsep/bln}.
+   Surplus tampil sebagai turunan (bukan tombol); nominal lain tombol
+   inline yang bisa diketuk untuk edit di tempat tampil. */
+function roadmapTextHTML(text) {
+  return String(text).split(/(\{[^}]+\})/g).map(function (part) {
+    var m = part.match(/^\{(±)?([A-Za-z0-9]+)(\/bln)?\}$/);
+    if (!m) return esc(part);
+    var prefix = m[1] || "", key = m[2], suffix = m[3] || "";
+    var label = ROADMAP_AMOUNT_LABELS[key] || key;
+    var shown = prefix + rp(roadmapAmount(key)) + suffix;
+    if (roadmapIsDerived(key)) {
+      return '<span class="rm-derived" data-rm-derived="' + key + '" title="' + esc(label) +
+        ' — hasil hitung, tidak diedit langsung">' + esc(shown) + "</span>";
+    }
+    return '<button type="button" class="rm-amount" data-rm-amount="' + key +
+      '" data-rm-prefix="' + esc(prefix) + '" data-rm-suffix="' + esc(suffix) +
+      '" aria-label="Edit nominal ' + esc(label) + ", saat ini " + esc(rp(roadmapAmount(key))) +
+      '. Ketuk untuk mengubah">' + esc(shown) + ' <span aria-hidden="true">✎</span></button>';
+  }).join("");
+}
+/* Konsep yang sama di Keuangan/target (sinkron dua arah saat edit). */
+function roadmapFinanceConcept(kind, label) {
+  var l = String(label || "").toLowerCase();
+  if (kind === "income" && l.indexOf("gaji") >= 0 && l.indexOf("xl") >= 0) return "gajiXL";
+  if (kind === "income" && l.indexOf("maxim") >= 0) return "maxim";
+  if (kind === "expense" && l.indexOf("gym") >= 0) return "gym";
+  return null;
+}
+function roadmapTargetConcept(id) {
+  return id === "hp" ? "targetHP" : id === "laptop" ? "targetLaptop" : id === "ukt" ? "targetUKT" : null;
+}
+function syncRoadmapFromFinance(key, value) {
+  if (!key || !(key in ROADMAP_PLAN)) return;
+  if (!state.roadmapAmounts || typeof state.roadmapAmounts !== "object") state.roadmapAmounts = {};
+  state.roadmapAmounts[key] = Math.max(0, Math.round(Number(value) || 0));
+}
+function syncFinanceFromRoadmap(key, value) {
+  var rows = { gajiXL: ["income", "Gaji XL"], maxim: ["income", "Maxim"], gym: ["expense", "Gym"] };
+  if (rows[key]) {
+    var kind = rows[key][0];
+    var row = state[kind].filter(function (r) { return roadmapFinanceConcept(kind, r.label) === key; })[0];
+    if (!row) { row = { id: uid(), label: rows[key][1], amount: 0 }; state[kind].push(row); }
+    row.amount = value;
+    return "Baris " + rows[key][1] + " di Keuangan ikut jadi " + rp(value) + ".";
+  }
+  var targetIds = { targetHP: "hp", targetLaptop: "laptop", targetUKT: "ukt" };
+  if (targetIds[key]) {
+    var t = state.targets.filter(function (x) { return x.id === targetIds[key]; })[0];
+    if (t) { t.amount = value; return "Target \"" + t.label + "\" di Keuangan ikut jadi " + rp(value) + " — ETA terhitung ulang."; }
+    return "Target terkait sudah tidak ada di Keuangan, jadi hanya roadmap yang berubah.";
+  }
+  return "";
+}
+/* Terapkan edit nominal roadmap. Mengembalikan {ok, note} — ok=false
+   berarti batal simpan (nilai lama tetap). */
+function applyRoadmapAmount(key, value) {
+  value = Math.round(Number(value));
+  if (!isFinite(value) || value < 0) return { ok: false, note: "Nominal tidak valid — tidak disimpan." };
+  if (!state.roadmapAmounts || typeof state.roadmapAmounts !== "object") state.roadmapAmounts = {};
+  if (key === "danaAwal" || key === "saldoMulai") {
+    var dana = key === "danaAwal" ? value
+      : value + roadmapAmount("simC") + roadmapAmount("timbanganSF400");
+    var prorate = dana - roadmapAmount("sisaIServis");
+    if (prorate < 0) return { ok: false, note: "Terlalu kecil: prorate XL akan negatif. Tidak disimpan." };
+    state.roadmapAmounts.prorateXL = prorate;
+    return { ok: true, note: "Prorate XL menyesuaikan jadi " + rp(prorate) + " agar hitungan dana awal & saldo mulai tetap klop." };
+  }
+  if (!(key in ROADMAP_PLAN)) return { ok: false, note: "Nominal tidak dikenal — tidak disimpan." };
+  state.roadmapAmounts[key] = value;
+  return { ok: true, note: syncFinanceFromRoadmap(key, value) };
+}
+function parseRoadmapInput(raw) {
+  var t = String(raw == null ? "" : raw).trim().replace(/^rp\s*/i, "").replace(/[\s.]/g, "");
+  if (!/^\d+$/.test(t)) return null;
+  var v = Number(t);
+  return isFinite(v) && v >= 0 && v <= 999999999999 ? v : null;
+}
+/* Editor inline di tempat nominal tampil: tap -> input angka mobile
+   (inputmode numeric, format titik ribuan) + Simpan/Batal. Kosong/
+   invalid = batal simpan, nilai lama tampil lagi. */
+function openRoadmapEditor(btn) {
+  var existing = document.querySelector(".rm-editor");
+  if (existing) {
+    var key0 = btn.getAttribute("data-rm-amount");
+    var same = $$("[data-rm-amount]").filter(function (b) { return b.getAttribute("data-rm-amount") === key0; });
+    var idx = same.indexOf(btn);
+    renderRoadmap(); /* batalkan editor sebelumnya, lalu buka yang baru diketuk */
+    var fresh = $$("[data-rm-amount]").filter(function (b) { return b.getAttribute("data-rm-amount") === key0; })[idx];
+    if (!fresh) return;
+    btn = fresh;
+  }
+  var key = btn.getAttribute("data-rm-amount");
+  var label = ROADMAP_AMOUNT_LABELS[key] || key;
+  var wrap = document.createElement("span");
+  wrap.className = "rm-editor";
+  wrap.setAttribute("data-rm-editor", key);
+  wrap.innerHTML = '<span class="rm-editor-label">' + esc(label) + '</span>' +
+    '<span class="rm-editor-rp">Rp</span>' +
+    '<input type="text" inputmode="numeric" pattern="[0-9.]*" autocomplete="off" ' +
+    'aria-label="Nominal baru ' + esc(label) + '" value="' +
+    esc(roadmapAmount(key).toLocaleString("id-ID")) + '">' +
+    '<button type="button" class="btn small primary" data-rm-save>Simpan</button>' +
+    '<button type="button" class="btn small" data-rm-cancel>Batal</button>';
+  btn.parentNode.replaceChild(wrap, btn);
+  var input = wrap.querySelector("input");
+  /* Klik di editor (yang bisa berada di dalam label checklist) tidak
+     boleh ikut mencentang checklist. */
+  wrap.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); });
+  input.addEventListener("input", function () {
+    var digits = input.value.replace(/\D/g, "").slice(0, 12);
+    input.value = digits ? Number(digits).toLocaleString("id-ID") : "";
+  });
+  function cancel() { renderRoadmap(); }
+  function commit() {
+    var value = parseRoadmapInput(input.value);
+    if (value === null) {
+      toast("Nominal kosong/tidak valid", "Edit " + label + " dibatalkan — nilai lama tetap " + rp(roadmapAmount(key)) + ".", "⚠️");
+      renderRoadmap();
+      return;
+    }
+    var res = applyRoadmapAmount(key, value);
+    if (!res.ok) { toast("Tidak disimpan", res.note, "⚠️"); renderRoadmap(); return; }
+    save(); /* cache offline + sinkron D1 */
+    renderAll();
+    toast(label + " jadi " + rp(roadmapAmount(key)) + " ✎",
+      "Berlaku di semua tempat nominal ini tampil di Roadmap. " + res.note, "🗺️");
+  }
+  wrap.querySelector("[data-rm-save]").onclick = commit;
+  wrap.querySelector("[data-rm-cancel]").onclick = cancel;
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); commit(); }
+    else if (e.key === "Escape") { e.preventDefault(); cancel(); }
+  });
+  input.focus();
+  if (input.select) input.select();
+}
+function bindRoadmapAmounts() {
+  $$("[data-rm-amount]").forEach(function (btn) {
+    btn.onclick = function (e) {
+      e.preventDefault(); e.stopPropagation(); /* jangan centang checklist */
+      openRoadmapEditor(btn);
+    };
+  });
+  var reset = $("#roadmapResetAmounts");
+  if (reset) reset.onclick = function () {
+    var has = state.roadmapAmounts && Object.keys(state.roadmapAmounts).length > 0;
+    if (!has) { toast("Sudah plan awal", "Nominal Roadmap masih persis rencana awal — belum ada editan.", "🗺️"); return; }
+    if (!confirm("Reset semua nominal Roadmap ke plan awal? Data Keuangan/target TIDAK ikut diubah — edit berikutnya di Roadmap/Keuangan akan menyinkronkan lagi.")) return;
+    state.roadmapAmounts = {};
+    save(); renderAll();
+    toast("Nominal Roadmap kembali ke plan awal ↺", "Data Keuangan/target tidak diubah oleh reset ini.", "🗺️");
+  };
+}
 var ROADMAP = [
   { id: "2026-12", months: ["2026-12"], month: "Des 2026", title: "Fondasi", icon: "🌱",
     finance: [
-      "Dana awal ±Rp1.269.535 (prorate XL Rp759.535 + sisa iServis Rp510.000)",
-      "Keluar: SIM C Rp250.000 + timbangan SF-400 Rp35.000",
-      "Saldo mulai ±Rp984.535 — fondasi target HP"
+      "Dana awal {±danaAwal} (prorate XL {prorateXL} + sisa iServis {sisaIServis}) — ketuk nominal untuk edit; edit dana awal menyesuaikan prorate XL",
+      "Keluar: SIM C {simC} + timbangan SF-400 {timbanganSF400}",
+      "Saldo mulai {±saldoMulai} — fondasi target HP (dana awal − SIM C − timbangan; ketuk untuk edit, prorate XL menyesuaikan)"
     ],
     diet: [
       "Mulai diet masak sendiri + timbang makanan (SF-400)",
@@ -358,6 +569,7 @@ var ROADMAP = [
     ],
     skin: [
       "Skincare tahap 1: Cetaphil 59 ml, Facetology (sunscreen), Azarine, micellar",
+      "Anggaran skincare tahap 1: {skincare1} (belum ada nominal plan awal — ketuk untuk isi/edit)",
       "Pengingat skincare aktif: pagi 07.15 · re-apply 12.30 · malam 21.00"
     ],
     milestones: [
@@ -365,9 +577,9 @@ var ROADMAP = [
       { icon: "🪪", label: "SIM C beres", big: false }
     ],
     checklist: [
-      "Urus SIM C (anggaran Rp250.000)",
-      "Beli timbangan dapur SF-400 (Rp35.000)",
-      "Beli skincare tahap 1: Cetaphil 59 ml, Facetology, Azarine, micellar",
+      "Urus SIM C (anggaran {simC})",
+      "Beli timbangan dapur SF-400 ({timbanganSF400})",
+      "Beli skincare tahap 1: Cetaphil 59 ml, Facetology, Azarine, micellar (anggaran {skincare1})",
       "Mulai masak sendiri + timbang & catat makanan",
       "Aktifkan pengingat skincare (07.15 / 12.30 / 21.00, eksfoliasi Rab & Min)",
       "Catat berat badan awal (80+ kg) sebagai titik mulai",
@@ -375,9 +587,10 @@ var ROADMAP = [
     ] },
   { id: "2027-01", months: ["2027-01"], month: "Jan 2027", title: "HP Tercapai", icon: "📱",
     finance: [
-      "Gaji XL penuh ±Rp3.175.387",
-      "Surplus ±Rp1.464.280/bln",
-      "Target HP ±Rp2.500.000 tercapai (estimasi) — cek unit & COD di Jogja"
+      "Gaji XL penuh {±gajiXL} (mengeditnya ikut mengubah baris Gaji XL di Keuangan)",
+      "Pengeluaran plan dasar {±pengeluaranPlan/bln} (sebelum gym; ketuk untuk edit)",
+      "Surplus {±surplusJan/bln} — turunan gaji XL − pengeluaran plan, tidak diedit langsung",
+      "Target HP {±targetHP} tercapai (estimasi) — cek unit & COD di Jogja"
     ],
     diet: [
       "Bodyweight di kost 3×/minggu (push-up, squat, plank, dll)",
@@ -388,11 +601,11 @@ var ROADMAP = [
       "Eksfoliasi Rabu & Minggu malam saja"
     ],
     milestones: [
-      { icon: "📱", label: "HP ±Rp2.500.000 tercapai", big: true }
+      { icon: "📱", label: "HP {±targetHP} tercapai", big: true }
     ],
     checklist: [
       "Gaji XL penuh masuk — catat pakai tombol Catat di Keuangan",
-      "Dana HP ±Rp2.500.000 terkumpul (cek ETA hidup di Keuangan)",
+      "Dana HP {±targetHP} terkumpul (cek ETA hidup di Keuangan)",
       "Bandingkan kandidat HP + pakai Checklist COD sebelum deal",
       "Bodyweight kost 3×/minggu jalan terus",
       "Diet 1.750 kkal / protein 115 g / air 3 L konsisten",
@@ -400,8 +613,8 @@ var ROADMAP = [
     ] },
   { id: "2027-02", months: ["2027-02"], month: "Feb 2027", title: "Maxim + Nabung Laptop", icon: "🛵",
     finance: [
-      "Mulai Maxim Date: tambahan ±Rp500.000/bln (top-up awal Rp50.000)",
-      "Surplus naik — alokasi beralih nabung laptop UT",
+      "Mulai Maxim Date: tambahan {±maxim/bln} (top-up awal {topupMaxim}; mengedit Maxim ikut mengubah baris Maxim di Keuangan)",
+      "Surplus turunan {±surplusFeb/bln} (= gaji XL + Maxim − pengeluaran plan dasar) — alokasi beralih nabung laptop UT",
       "Sunscreen makin wajib: kerja + ngojek = matahari terus"
     ],
     diet: [
@@ -410,23 +623,24 @@ var ROADMAP = [
     ],
     skin: [
       "Skincare tahap 2: Cetaphil 500 ml + Elformula (eksfoliasi)",
+      "Anggaran skincare tahap 2: {skincare2} (belum ada nominal plan awal — ketuk untuk isi/edit)",
       "Re-apply sunscreen 12.30 jangan sampai lupa pas di jalan"
     ],
     milestones: [
-      { icon: "🛵", label: "Maxim mulai (+±Rp500.000/bln)", big: false },
+      { icon: "🛵", label: "Maxim mulai (+{±maxim/bln})", big: false },
       { icon: "🧴", label: "Skincare tahap 2", big: false }
     ],
     checklist: [
-      "Daftar/aktifkan Maxim Date, top-up awal Rp50.000",
+      "Daftar/aktifkan Maxim Date, top-up awal {topupMaxim}",
       "Catat pemasukan Maxim di Keuangan tiap cair",
-      "Beli Cetaphil 500 ml + Elformula (tahap 2)",
+      "Beli Cetaphil 500 ml + Elformula (tahap 2, anggaran {skincare2})",
       "Nabung laptop jalan — pantau ETA waterfall",
       "Bodyweight 3×/minggu + diet konsisten"
     ] },
   { id: "2027-03", months: ["2027-03"], month: "Mar 2027", title: "Mulai Gym", icon: "🏋️",
     finance: [
-      "Mulai gym ±Rp150.000/bln (masuk pengeluaran bulanan)",
-      "Maxim + gaji XL: surplus tetap diarahkan ke laptop UT"
+      "Mulai gym {±gym/bln} (mengeditnya ikut mengubah pengeluaran Gym di Keuangan)",
+      "Surplus turunan {±surplusMar/bln} (= gaji XL + Maxim − pengeluaran plan dasar − gym), diarahkan ke laptop UT"
     ],
     diet: [
       "Gym 3×/minggu: upper / lower / full body",
@@ -442,7 +656,7 @@ var ROADMAP = [
       { icon: "⚖️", label: "Berat turun konsisten", big: false }
     ],
     checklist: [
-      "Daftar gym (±Rp150.000/bln), catat di pengeluaran Keuangan",
+      "Daftar gym ({±gym/bln}), catat di pengeluaran Keuangan",
       "Jadwal gym 3×/minggu: upper / lower / full body",
       "Teknik gerakan dasar benar dulu, beban naik bertahap",
       "Timbang badan tiap minggu — tren turun konsisten",
@@ -450,7 +664,7 @@ var ROADMAP = [
     ] },
   { id: "2027-04", months: ["2027-04"], month: "Apr 2027", title: "Laptop UT + Ultah 20", icon: "💻",
     finance: [
-      "Target laptop UT ±Rp3.500.000 tercapai (estimasi)",
+      "Target laptop UT {±targetLaptop} tercapai (estimasi)",
       "Bandingkan kandidat laptop + Checklist COD, utamakan RAM/SSD sehat",
       "Setelah laptop: alokasi beralih ke dana daftar + UKT UT"
     ],
@@ -463,12 +677,12 @@ var ROADMAP = [
       "Foto progress wajah + badan buat bukti glow-up"
     ],
     milestones: [
-      { icon: "💻", label: "Laptop UT ±Rp3.500.000 tercapai", big: true },
+      { icon: "💻", label: "Laptop UT {±targetLaptop} tercapai", big: true },
       { icon: "⚖️", label: "Berat 66–72 kg (dari 80+)", big: true },
       { icon: "🎂", label: "Ultah ke-20", big: false }
     ],
     checklist: [
-      "Dana laptop ±Rp3.500.000 terkumpul (cek ETA hidup di Keuangan)",
+      "Dana laptop {±targetLaptop} terkumpul (cek ETA hidup di Keuangan)",
       "Bandingkan kandidat laptop + Checklist COD sebelum deal",
       "Berat menyentuh 66–72 kg — rayakan ultah ke-20 dengan bangga 🎂",
       "Gym + diet + skincare tetap jalan, jangan kendor setelah milestone",
@@ -476,7 +690,7 @@ var ROADMAP = [
     ] },
   { id: "2027-05-06", months: ["2027-05", "2027-06"], month: "Mei–Jun 2027", title: "Daftar UT", icon: "🎓",
     finance: [
-      "Dana daftar + UKT semester 1 UT ±Rp3.200.000 tercapai (estimasi Jun)",
+      "Dana daftar + UKT semester 1 UT {±targetUKT} tercapai (estimasi Jun)",
       "Daftar UT + registrasi mata kuliah semester 1",
       "Siapkan dokumen: ijazah, KTP, KK, pas foto (scan digitalnya)"
     ],
@@ -489,11 +703,11 @@ var ROADMAP = [
       "Sunscreen tetap nomor satu"
     ],
     milestones: [
-      { icon: "🎓", label: "Daftar + UKT UT ±Rp3.200.000 tercapai", big: true },
+      { icon: "🎓", label: "Daftar + UKT UT {±targetUKT} tercapai", big: true },
       { icon: "⚖️", label: "Menuju berat ideal 60–65 kg", big: true }
     ],
     checklist: [
-      "Dana daftar + UKT sem 1 ±Rp3.200.000 terkumpul (estimasi Jun)",
+      "Dana daftar + UKT sem 1 {±targetUKT} terkumpul (estimasi Jun)",
       "Siapkan & scan dokumen: ijazah, KTP, KK, pas foto",
       "Daftar UT di situs resmi (ut.ac.id), cek jadwal pendaftaran terbaru",
       "Registrasi mata kuliah semester 1 + bayar UKT",
@@ -521,7 +735,7 @@ function roadmapCounts() {
 }
 function roadmapListHTML(items) {
   return "<ul class='rm-list'>" + items.map(function (t) {
-    return "<li>" + esc(t) + "</li>";
+    return "<li>" + roadmapTextHTML(t) + "</li>";
   }).join("") + "</ul>";
 }
 function renderRoadmap() {
@@ -553,7 +767,7 @@ function renderRoadmap() {
       '<div class="rm-cell"><span class="rm-label">🧴 Skincare</span>' + roadmapListHTML(p.skin) + "</div>" +
       '<div class="rm-cell"><span class="rm-label">🏆 Milestone</span><div class="rm-milestones">' +
         p.milestones.map(function (m) {
-          return '<span class="rm-milestone' + (m.big ? " big" : "") + '">' + m.icon + " " + esc(m.label) + "</span>";
+          return '<span class="rm-milestone' + (m.big ? " big" : "") + '">' + m.icon + " " + roadmapTextHTML(m.label) + "</span>";
         }).join("") + "</div></div>" +
       '<div class="rm-detail" data-rm-detail="' + p.id + '"' + (open ? "" : " hidden") + ">" +
         '<h3>✅ Checklist ' + esc(p.month) + " — " + esc(p.title) + "</h3>" +
@@ -561,7 +775,7 @@ function renderRoadmap() {
         p.checklist.map(function (item, i) {
           var key = p.id + ":" + i, on = !!state.roadmap[key];
           return '<label class="check ' + (on ? "done" : "") + '"><input type="checkbox" data-roadmap-check="' +
-            key + '"' + (on ? " checked" : "") + '><span class="grow name">' + esc(item) + "</span></label>";
+            key + '"' + (on ? " checked" : "") + '><span class="grow name">' + roadmapTextHTML(item) + "</span></label>";
         }).join("") +
       "</div></article>";
   }).join("");
@@ -593,6 +807,7 @@ function renderRoadmap() {
       if (row && c2) row.classList.toggle("is-complete", c2.total > 0 && c2.done === c2.total);
     };
   });
+  bindRoadmapAmounts();
 }
 function updateRoadmapProgress() {
   var counts = roadmapCounts();
@@ -646,6 +861,7 @@ function recordRow(kind, id, btn) {
     return;
   }
   lastCatatAt[key] = now;
+  syncRoadmapFromFinance(roadmapFinanceConcept(kind, row.label), amt);
   if (btn) btn.disabled = true;
   var isIn = kind === "income";
   state.transactions.push({
@@ -695,7 +911,12 @@ function bindMoneyRows() {
     inp.onchange = function () {
       var p = inp.getAttribute("data-row-amount").split(":");
       var row = state[p[0]].filter(function (r) { return r.id === p[1]; })[0];
-      if (row) { row.amount = Math.max(0, num(inp.value)); save(); renderAll(); }
+      if (row) {
+        row.amount = Math.max(0, num(inp.value));
+        /* Edit nyata di Keuangan -> nominal Roadmap konsep sama ikut. */
+        syncRoadmapFromFinance(roadmapFinanceConcept(p[0], row.label), row.amount);
+        save(); renderAll();
+      }
     };
   });
   $$("[data-row-del]").forEach(function (btn) {
@@ -746,7 +967,11 @@ function bindTargetInputs() {
   $$("[data-target-amount]").forEach(function (inp) {
     inp.onchange = function () {
       var t = state.targets.filter(function (x) { return x.id === inp.getAttribute("data-target-amount"); })[0];
-      if (t) { t.amount = Math.max(0, num(inp.value)); save(); renderAll(); }
+      if (t) {
+        t.amount = Math.max(0, num(inp.value));
+        syncRoadmapFromFinance(roadmapTargetConcept(t.id), t.amount);
+        save(); renderAll();
+      }
     };
   });
   $$("[data-target-del]").forEach(function (btn) {
@@ -1377,7 +1602,8 @@ function drawWeightChart() {
     return;
   }
   /* Fallback canvas sederhana bila Chart.js CDN tidak termuat */
-  var ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
+  var ctx = canvas.getContext && canvas.getContext("2d"), W = canvas.width, H = canvas.height;
+  if (!ctx) return; /* canvas tidak tersedia: jangan error, fitur lain tetap jalan */
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = "#9aa7c2"; ctx.font = "14px system-ui";
   if (data.length < 2) {
@@ -1987,6 +2213,7 @@ function applyServerState(serverState) {
   for (var k in d) if (s[k] === undefined) s[k] = d[k];
   delete s.bahan;
   if (!s.roadmap || typeof s.roadmap !== "object" || Array.isArray(s.roadmap)) s.roadmap = {};
+  sanitizeRoadmapAmounts(s);
   s.geminiKey = localKey; /* key tetap lokal perangkat ini */
   state = s;
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
@@ -2064,6 +2291,7 @@ function initData() {
       delete data.bahan; /* backup lama: bahan kini daftar statis */
       if (!data.gadgetPick) data.gadgetPick = defaultState().gadgetPick;
       if (!data.roadmap || typeof data.roadmap !== "object" || Array.isArray(data.roadmap)) data.roadmap = {};
+      sanitizeRoadmapAmounts(data);
       state = data; ensureToday(); save(); renderAll(); /* save() = sinkron ke database */
       toast("Import berhasil ⬆️", "Data dari file cadangan sudah dimuat.", "🗄️");
     }).catch(function () {

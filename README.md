@@ -44,7 +44,7 @@ config production + preview Pages project. Tidak ada secret di repo.
 | `index.html` + `style.css` + `app.js` | Aplikasi SPA (Chart.js via CDN opsional, ada fallback canvas) |
 | `manifest.webmanifest` | Manifest PWA |
 | `icon.svg` | Ikon aplikasi (SVG teks) |
-| `sw.js` | Service worker: cache shell v10, network-first, `/api/*` tidak pernah di-cache |
+| `sw.js` | Service worker: cache shell v11, network-first, `/api/*` tidak pernah di-cache |
 | `_worker.js` | Pages Functions tanpa login: `/api/health`, `GET/PUT /api/state` (satu state bersama di D1) |
 | `wrangler.jsonc` | Konfigurasi Pages + binding D1 `DB` |
 | `migrations/0001_init.sql` | Skema D1 lama (akun, tidak lagi dipakai sejak v9) |
@@ -113,7 +113,7 @@ config production + preview Pages project. Tidak ada secret di repo.
   Ryzen 5, Dell Latitude 5410, HP EliteBook 840 G6 (kelas ±Rp3,5 jt).
   Harga tidak ditulis presisi — cek harga & COD di Jogja. Checklist COD
   tetap, budget target editable sinkron ETA.
-- **Roadmap (v10)** — tab rencana awal Des 2026–Jun 2027 dalam 6 periode
+- **Roadmap (v10, nominal editable v11)** — tab rencana awal Des 2026–Jun 2027 dalam 6 periode
   (fondasi → HP → Maxim + nabung laptop → gym → laptop UT + ultah 20 →
   daftar + UKT UT), tampilan spreadsheet/timeline di desktop
   (Bulan | Keuangan & Target | Diet & Latihan | Skincare | Milestone) dan
@@ -122,7 +122,16 @@ config production + preview Pages project. Tidak ada secret di repo.
   expand **Detail checklist**; centangannya tersimpan di database D1
   (state yang sama, tanpa login) dan tidak mengubah data keuangan.
   Nominal/tanggal roadmap adalah estimasi hitungan rencana awal — ETA
-  hidup mengikuti nominal nyata di tab Keuangan.
+  hidup mengikuti nominal nyata di tab Keuangan. Sejak v11 semua nominal
+  roadmap (bertanda ✎) bisa diketuk untuk diedit inline di tempat tampil
+  (satu sumber per konsep: berubah di semua bulan/checklist/milestone,
+  tersimpan di D1 sebagai override `roadmapAmounts`, ada tombol reset ke
+  plan awal). Membuka roadmap tidak mengubah data keuangan; sinkronisasi
+  gaji XL/Maxim/gym/target HP-laptop-UKT dengan Keuangan hanya terjadi
+  saat pengguna benar-benar mengedit di salah satu sisi. Surplus murni
+  turunan (gaji [+Maxim] − pengeluaran plan [−gym]); dana awal/saldo
+  mulai bisa diedit dengan prorate XL sebagai penyeimbang; anggaran
+  skincare tahap 1/2 mulai Rp0 untuk diisi (belum ada nominal plan).
 - **Database tanpa login (sejak v9)** — buka situs langsung masuk aplikasi;
   data utama satu state bersama di Cloudflare D1, dimuat saat dibuka dan
   disinkron debounce tiap `save()`. localStorage hanya cache offline +
