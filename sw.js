@@ -5,8 +5,8 @@
    Pengingat bekerja saat web terbuka / terpasang sebagai PWA. */
 "use strict";
 
-var CACHE = "lifeos2027-shell-v8";
-var SHELL = ["./", "index.html", "style.css?v=8", "app.js?v=8", "manifest.webmanifest", "icon.svg"];
+var CACHE = "lifeos2027-shell-v9";
+var SHELL = ["./", "index.html", "style.css?v=9", "app.js?v=9", "manifest.webmanifest", "icon.svg"];
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
@@ -31,7 +31,7 @@ self.addEventListener("fetch", function (event) {
   var url = new URL(req.url);
   /* Jangan campuri panggilan API eksternal (mis. Gemini). */
   if (url.origin !== self.location.origin) return;
-  /* API akun/database tidak pernah di-cache: selalu jaringan. */
+  /* API database tidak pernah di-cache: selalu jaringan. */
   if (url.pathname.indexOf("/api/") === 0) return;
 
   /* Network-first untuk navigasi DAN aset shell (HTML/JS/CSS):

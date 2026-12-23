@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database akun Cloudflare D1 via /api/* (v8).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v9).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -223,7 +223,7 @@ function loadState() {
 }
 function save() {
   /* Cache offline di perangkat ini + sinkron debounce ke database D1.
-     Penyimpanan utama adalah database akun, bukan localStorage. */
+     Penyimpanan utama adalah database D1, bukan localStorage. */
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
   if (typeof scheduleSync === "function") scheduleSync();
 }
@@ -986,7 +986,7 @@ function initDiet() {
   $("#geminiKey").onchange = function () {
     state.geminiKey = this.value.trim(); save();
     toast(state.geminiKey ? "API key tersimpan 🔐" : "API key dihapus",
-      state.geminiKey ? "Hanya di perangkat ini — tidak ikut tersimpan ke database akun." : "Jalur manual tetap berfungsi penuh.", "🔐");
+      state.geminiKey ? "Hanya di perangkat ini — tidak ikut tersimpan ke database." : "Jalur manual tetap berfungsi penuh.", "🔐");
   };
   $("#scanFile").onchange = function () {
     var file = this.files && this.files[0];
@@ -1634,36 +1634,27 @@ function initReminders() {
   tickReminders();
 }
 
-/* ---------- Akun & sinkronisasi database D1 (v8) ----------
-   Penyimpanan utama = database akun di Cloudflare D1 lewat /api/*.
-   localStorage hanya cache offline + antrean sinkron di perangkat ini.
-   Tanpa login: gerbang login tampil, aplikasi tidak diam-diam
-   memakai localStorage sebagai penyimpanan utama. */
-var LS_USER_KEY = "lifeos2027.user";
-var currentUserEmail = null;
-var authMode = "login";
+/* ---------- Database D1 TANPA login (v9) ----------
+   Buka situs langsung masuk aplikasi. Penyimpanan utama = satu
+   state bersama (single-user) di Cloudflare D1 lewat /api/state,
+   tanpa daftar/masuk. localStorage hanya cache offline + antrean
+   sinkron di perangkat ini. Catatan jujur di UI: tanpa login,
+   siapa pun yang punya link bisa mengubah data. */
 var syncTimer = null;
 var syncPending = false;
 var syncInFlight = false;
+var dbLoaded = false; /* true setelah state database berhasil dimuat/diunggah */
 var lastSyncLabel = "";
 function setSyncStatus(msg) {
   var el = $("#syncStatus");
   if (el) el.textContent = "Status sinkron: " + msg;
 }
-function setAccountUI() {
-  var status = $("#accountStatus"), logout = $("#logoutBtn"), side = $("#sidebarAccount");
-  if (currentUserEmail) {
-    if (status) status.innerHTML = "Masuk sebagai <b>" + esc(currentUserEmail) +
-      "</b>. Data utama tersimpan di database akunmu (Cloudflare D1)" +
-      (lastSyncLabel ? " — terakhir tersinkron " + esc(lastSyncLabel) + "." : ".");
-    if (logout) logout.hidden = false;
-    if (side) side.innerHTML = "Masuk: " + esc(currentUserEmail) +
-      "<br>Data di database akun (D1).<br>© nadasaurus";
-  } else {
-    if (status) status.textContent = "Belum masuk. Masuk/daftar untuk memuat data dari database akunmu.";
-    if (logout) logout.hidden = true;
-    if (side) side.innerHTML = "Data tersimpan di database akunmu (Cloudflare D1).<br>© nadasaurus";
-  }
+function setDatabaseUI() {
+  var status = $("#accountStatus"), side = $("#sidebarAccount");
+  if (status) status.innerHTML = "Tanpa login — data tersimpan di <b>database (Cloudflare D1)</b>" +
+    (lastSyncLabel ? " — terakhir tersinkron " + esc(lastSyncLabel) + "." : ".") +
+    " ⚠️ Siapa pun yang punya link situs ini bisa mengubah data, jadi jangan bagikan link-nya ke orang yang tidak kamu percaya.";
+  if (side) side.innerHTML = "Data di database (D1), tanpa login.<br>© nadasaurus";
 }
 function stateForServer() {
   var copy = JSON.parse(JSON.stringify(state));
@@ -1672,7 +1663,6 @@ function stateForServer() {
 }
 function apiFetch(path, options) {
   options = options || {};
-  options.credentials = "same-origin";
   options.headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
   return fetch(path, options).then(function (res) {
     return res.text().then(function (text) {
@@ -1688,47 +1678,40 @@ function apiFetch(path, options) {
   });
 }
 function scheduleSync() {
-  if (!currentUserEmail) {
-    syncPending = true;
-    setSyncStatus("belum masuk — perubahan hanya di cache perangkat ini, belum ke database.");
+  syncPending = true;
+  if (!dbLoaded) {
+    /* Database belum termuat: jangan timpa isi database dengan
+       cache lokal sebelum muatan pertama selesai. */
+    setSyncStatus("menunggu data database termuat — perubahan diantrekan di perangkat ini.");
     return;
   }
-  syncPending = true;
   setSyncStatus("ada perubahan, menyinkronkan ke database…");
   if (syncTimer) clearTimeout(syncTimer);
   syncTimer = setTimeout(syncNow, 800); /* debounce */
 }
 function syncNow() {
   if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
-  if (!currentUserEmail) { scheduleSync(); return Promise.resolve(false); }
+  if (!dbLoaded) { scheduleSync(); return Promise.resolve(false); }
   if (syncInFlight) { syncPending = true; return Promise.resolve(false); }
   syncInFlight = true;
+  syncPending = false;
   setSyncStatus("menyimpan ke database…");
   return apiFetch("/api/state", {
     method: "PUT",
     body: JSON.stringify({ state: stateForServer() })
   }).then(function () {
     syncInFlight = false;
-    var again = syncPending;
-    syncPending = false;
     var now = new Date();
     lastSyncLabel = "pukul " + String(now.getHours()).padStart(2, "0") + "." +
       String(now.getMinutes()).padStart(2, "0") + " WIB";
     setSyncStatus("tersimpan di database " + lastSyncLabel + " ✅");
-    setAccountUI();
-    if (again) scheduleSync();
+    setDatabaseUI();
+    if (syncPending) scheduleSync();
     return true;
   }).catch(function (err) {
     syncInFlight = false;
     syncPending = true; /* antrean: dicoba lagi saat online / sinkron manual */
-    if (err.status === 401) {
-      currentUserEmail = null;
-      try { localStorage.removeItem(LS_USER_KEY); } catch (e) {}
-      setAccountUI();
-      showAuthGate("Sesi berakhir. Masuk lagi — perubahan terakhir masih aman di cache perangkat ini dan akan disinkronkan setelah masuk.");
-    } else {
-      setSyncStatus("offline/gagal (" + err.message + ") — perubahan diantrekan di perangkat ini, otomatis dicoba lagi saat online.");
-    }
+    setSyncStatus("offline/gagal (" + err.message + ") — perubahan diantrekan di perangkat ini, otomatis dicoba lagi saat online.");
     return false;
   });
 }
@@ -1744,157 +1727,51 @@ function applyServerState(serverState) {
   ensureToday();
   renderAll();
 }
-function afterLogin(email, isNewAccount) {
-  currentUserEmail = email;
-  try { localStorage.setItem(LS_USER_KEY, email); } catch (e) {}
-  setAccountUI();
+function loadFromDatabase() {
   setSyncStatus("memuat data dari database…");
   return apiFetch("/api/state", { method: "GET" }).then(function (data) {
+    dbLoaded = true;
     if (data.state) {
       applyServerState(data.state);
       lastSyncLabel = "baru saja dimuat dari database";
-      setSyncStatus("data dimuat dari database akunmu ✅");
+      setSyncStatus("data dimuat dari database ✅");
+      setDatabaseUI();
+      if (syncPending) scheduleSync();
     } else {
-      /* Akun masih kosong: unggah data lokal perangkat ini (migrasi),
-         termasuk keadaan 0 bila memang belum ada data. */
+      /* Database masih kosong: unggah keadaan perangkat ini
+         (termasuk keadaan 0) sebagai state awal bersama. */
       syncPending = true;
       return syncNow().then(function () {
-        setSyncStatus("akun baru — data perangkat ini sudah diunggah ke database ✅");
+        setSyncStatus("database masih kosong — keadaan awal sudah disimpan ke database ✅");
+        setDatabaseUI();
       });
     }
-    setAccountUI();
-    hideAuthGate();
   }).catch(function (err) {
-    if (err.status === 401) {
-      currentUserEmail = null;
-      showAuthGate("Sesi tidak valid. Masuk lagi ya.");
-    } else {
-      /* Sudah login tapi state gagal dimuat: jangan timpa database
-         dengan cache lokal — tampilkan aplikasi dari cache, antrekan. */
-      hideAuthGate();
-      syncPending = true;
-      setSyncStatus("gagal memuat dari database (" + err.message + ") — menampilkan cache offline perangkat ini.");
-    }
-    setAccountUI();
-  }).then(function () {
-    hideAuthGateIfLoggedIn();
-    if (currentUserEmail) {
-      toast(isNewAccount ? "Akun dibuat 🎉" : "Selamat datang kembali 👋",
-        "Masuk sebagai " + email + ". Data tersimpan di database akunmu.", "👤");
-    }
+    /* Database tidak terjangkau: aplikasi tetap langsung terbuka
+       dari cache offline, perubahan diantrekan, dicoba lagi saat
+       online. Tidak ada gerbang login. */
+    syncPending = true;
+    setSyncStatus("database tidak terjangkau (" + err.message + ") — menampilkan cache offline perangkat ini, perubahan diantrekan dan disinkronkan saat online lagi.");
+    setDatabaseUI();
   });
 }
-function hideAuthGateIfLoggedIn() {
-  if (currentUserEmail) hideAuthGate();
-}
-function showAuthGate(message) {
-  var gate = $("#authGate");
-  if (gate) gate.hidden = false;
-  if (message) $("#authStatus").textContent = message;
-}
-function hideAuthGate() {
-  var gate = $("#authGate");
-  if (gate) gate.hidden = true;
-}
-function setAuthMode(mode) {
-  authMode = mode;
-  $("#authModeLogin").classList.toggle("on", mode === "login");
-  $("#authModeRegister").classList.toggle("on", mode === "register");
-  $("#authSubmit").textContent = mode === "login" ? "Masuk" : "Daftar & langsung masuk";
-  $("#authPassword").setAttribute("autocomplete",
-    mode === "login" ? "current-password" : "new-password");
-  $("#authStatus").textContent = mode === "login"
-    ? "Masuk dengan email + password akun Life OS-mu."
-    : "Buat akun baru: email + password minimal 8 karakter. Langsung masuk setelah daftar.";
-}
-function initAuth() {
-  window.__lifeosAuthReady = true;
-  setAuthMode("login");
-  setAccountUI();
-  $("#authModeLogin").onclick = function () { setAuthMode("login"); };
-  $("#authModeRegister").onclick = function () { setAuthMode("register"); };
-  $("#authForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var email = $("#authEmail").value.trim();
-    var password = $("#authPassword").value;
-    var btn = $("#authSubmit");
-    if (!email || !password) {
-      $("#authStatus").textContent = "Isi email dan password dulu ya.";
-      return;
-    }
-    if (authMode === "register" && password.length < 8) {
-      $("#authStatus").textContent = "Password minimal 8 karakter.";
-      return;
-    }
-    btn.disabled = true;
-    $("#authStatus").textContent = authMode === "login" ? "Memeriksa akun…" : "Membuat akun…";
-    apiFetch(authMode === "login" ? "/api/auth/login" : "/api/auth/register", {
-      method: "POST",
-      body: JSON.stringify({ email: email, password: password })
-    }).then(function (data) {
-      $("#authPassword").value = "";
-      return afterLogin(data.user.email, authMode === "register");
-    }).catch(function (err) {
-      $("#authStatus").textContent = "⚠️ " + err.message +
-        (err.status ? "" : " (koneksi/server database tidak terjangkau — coba lagi)");
-    }).finally(function () { btn.disabled = false; });
-  });
-  $("#logoutBtn").onclick = function () {
-    if (syncPending && !confirm("Masih ada perubahan yang belum tersinkron ke database. Tetap keluar? Perubahan itu akan dihapus dari perangkat ini.")) return;
-    apiFetch("/api/auth/logout", { method: "POST", body: "{}" })
-      .catch(function () { return null; })
-      .then(function () {
-        currentUserEmail = null;
-        syncPending = false;
-        lastSyncLabel = "";
-        try {
-          localStorage.removeItem(LS_USER_KEY);
-          localStorage.removeItem(LS_KEY); /* cache data dibersihkan saat keluar */
-        } catch (e) {}
-        var key = state.geminiKey || "";
-        state = defaultState();
-        state.geminiKey = key;
-        renderAll();
-        setAccountUI();
-        setSyncStatus("sudah keluar — masuk lagi untuk memuat data dari database.");
-        setAuthMode("login");
-        showAuthGate("Sudah keluar. Masuk lagi untuk membuka datamu dari database.");
-        toast("Sudah keluar 🚪", "Cache data di perangkat ini dibersihkan. Datamu aman di database akun.", "👤");
-      });
-  };
-  $("#syncNowBtn").onclick = function () {
-    if (!currentUserEmail) { showAuthGate("Masuk dulu untuk menyinkronkan ke database."); return; }
+function initDatabase() {
+  window.__lifeosDbReady = true;
+  setDatabaseUI();
+  var btn = $("#syncNowBtn");
+  if (btn) btn.onclick = function () {
+    if (!dbLoaded) { loadFromDatabase(); return; }
     syncNow();
   };
   window.addEventListener("online", function () {
-    if (currentUserEmail && syncPending) syncNow();
+    if (!dbLoaded) loadFromDatabase();
+    else if (syncPending) syncNow();
   });
-  /* Periksa sesi yang sudah ada (cookie HttpOnly). */
   if (typeof fetch !== "function") {
-    showAuthGate("Browser ini tidak mendukung fetch — database akun tidak bisa dijangkau.");
+    setSyncStatus("browser ini tidak mendukung fetch — database tidak bisa dijangkau, memakai cache perangkat ini.");
     return;
   }
-  apiFetch("/api/me", { method: "GET" }).then(function (data) {
-    return afterLogin(data.user.email, false);
-  }).catch(function (err) {
-    var cachedUser = null;
-    try { cachedUser = localStorage.getItem(LS_USER_KEY); } catch (e) {}
-    if (!err.status && cachedUser) {
-      /* Offline tapi pernah masuk di perangkat ini: pakai cache +
-         antrean, dijelaskan terang-terangan di status sinkron. */
-      currentUserEmail = cachedUser;
-      syncPending = true;
-      setAccountUI();
-      hideAuthGate();
-      setSyncStatus("offline — menampilkan cache perangkat ini. Perubahan diantrekan dan disinkronkan ke database saat online lagi.");
-    } else if (err.status === 401) {
-      showAuthGate("Masuk atau daftar dulu — datamu tersimpan di database akun, bukan cuma di browser ini.");
-      setSyncStatus("belum masuk.");
-    } else {
-      showAuthGate("⚠️ Database akun tidak terjangkau (" + err.message + "). Periksa koneksi lalu muat ulang halaman. Data tidak dialihkan diam-diam ke localStorage.");
-      setSyncStatus("database tidak terjangkau.");
-    }
-  });
+  loadFromDatabase();
 }
 
 /* ---------- Export / Import / Reset ---------- */
@@ -1928,7 +1805,7 @@ function initData() {
     this.value = "";
   };
   $("#resetBtn").onclick = function () {
-    if (!confirm("Reset semua data ke 0? Transaksi, log makanan, berat, dan semua nominal akan dikosongkan — termasuk salinan di database akunmu. Export dulu bila perlu.")) return;
+    if (!confirm("Reset semua data ke 0? Transaksi, log makanan, berat, dan semua nominal akan dikosongkan — termasuk salinan di database. Export dulu bila perlu.")) return;
     state = defaultState(); save(); renderAll();
     toast("Sudah di-reset ↺", "Semua data kembali ke 0. Isi nominalmu di tab Keuangan.", "🦕");
   };
@@ -2003,7 +1880,7 @@ function renderAll() {
   var now = new Date();
   $("#todayLabel").textContent = DAYS_ID[now.getDay()] + ", " + now.getDate() + " " +
     MONTHS_ID[now.getMonth()] + " " + now.getFullYear();
-  [initFinance, initDiet, initGym, initGadget, initReminders, initData, initPWA, renderAll, initAuth]
+  [initFinance, initDiet, initGym, initGadget, initReminders, initData, initPWA, renderAll, initDatabase]
     .forEach(function (fn) { try { fn(); } catch (e) { if (window.console) console.error(e); } });
   /* Tilt 3D halus pada kartu (desktop, pointer presisi saja) */
   if (window.matchMedia && matchMedia("(hover:hover) and (pointer:fine)").matches) {

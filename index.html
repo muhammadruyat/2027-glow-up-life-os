@@ -10,7 +10,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div id="splash" role="status" aria-label="Memuat 2027 Glow-Up dan Life OS">
@@ -59,7 +59,7 @@ setTimeout(hide,1500);})();
     <button class="nav" data-nav="gym"><span class="ic">🏋️</span>Gym &amp; Skincare</button>
     <button class="nav" data-nav="gadget"><span class="ic">📱</span>Target Gadget &amp; Kuliah UT</button>
     <button class="nav" data-nav="pengingat"><span class="ic">⏰</span>Pusat Pengingat</button>
-    <div class="foot" id="sidebarAccount">Data tersimpan di database akunmu (Cloudflare D1).<br>© nadasaurus</div>
+    <div class="foot" id="sidebarAccount">Data di database (D1), tanpa login.<br>© nadasaurus</div>
   </aside>
 
   <main class="main">
@@ -138,19 +138,18 @@ setTimeout(hide,1500);})();
       </div>
 
       <div class="card mt" id="accountCard">
-        <h3>👤 Akun &amp; Database</h3>
-        <p class="hint" id="accountStatus">Memeriksa status masuk…</p>
+        <h3>🗄️ Database (Tanpa Login)</h3>
+        <p class="hint" id="accountStatus">Tanpa login — data tersimpan di database (Cloudflare D1). ⚠️ Siapa pun yang punya link situs ini bisa mengubah data, jadi jangan bagikan link-nya ke orang yang tidak kamu percaya.</p>
         <div class="btnrow">
-          <button class="btn" id="logoutBtn" hidden>🚪 Keluar</button>
           <button class="btn" id="syncNowBtn">🔄 Sinkronkan sekarang</button>
         </div>
-        <p class="hint mt" style="margin-bottom:0">Masuk dengan akun yang sama di HP lain untuk membuka data yang sama. Gemini API key <b>tidak</b> ikut tersimpan di database — key itu hanya tinggal di perangkat ini.</p>
+        <p class="hint mt" style="margin-bottom:0">Buka link yang sama di HP lain untuk membuka data yang sama — tanpa daftar/masuk. Gemini API key <b>tidak</b> ikut tersimpan di database — key itu hanya tinggal di perangkat ini.</p>
       </div>
 
       <div class="card mt">
         <h3>🗄️ Data Kamu</h3>
-        <p class="hint">Data utama tersimpan di <b>database akunmu (Cloudflare D1)</b> dan tersinkron otomatis tiap ada perubahan. localStorage di perangkat ini hanya cache offline + antrean sinkron — bukan penyimpanan utama. Export JSON tetap tersedia untuk cadangan.</p>
-        <p class="hint" id="syncStatus" role="status">Status sinkron: memeriksa akun…</p>
+        <p class="hint">Data utama tersimpan di <b>database (Cloudflare D1)</b>, tanpa login dan tersinkron otomatis tiap ada perubahan. localStorage di perangkat ini hanya cache offline + antrean sinkron — bukan penyimpanan utama. Export JSON tetap tersedia untuk cadangan.</p>
+        <p class="hint" id="syncStatus" role="status">Status sinkron: memuat data dari database…</p>
         <div class="btnrow">
           <button class="btn" id="exportBtn">⬇️ Export JSON</button>
           <button class="btn" id="importBtn">⬆️ Import JSON</button>
@@ -513,7 +512,7 @@ setTimeout(hide,1500);})();
       </div>
     </section>
 
-    <p class="footer-note">2027 Glow-Up &amp; Life OS · © nadasaurus · Data tersimpan di database akunmu (Cloudflare D1)</p>
+    <p class="footer-note">2027 Glow-Up &amp; Life OS · © nadasaurus · Data tersimpan di database (Cloudflare D1), tanpa login</p>
   </main>
 </div>
 
@@ -527,31 +526,9 @@ setTimeout(hide,1500);})();
 </nav>
 
 
-<!-- Gerbang login: data utama ada di database akun (D1), bukan localStorage -->
-<div id="authGate" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-  <div class="auth-card">
-    <div class="logo auth-logo" aria-hidden="true">🦕</div>
-    <h2 id="authTitle">2027 Glow-Up <span class="grad-text">&amp; Life OS</span></h2>
-    <p class="hint">Datamu sekarang tersimpan di <b>database akunmu (Cloudflare D1)</b>, bukan cuma di browser ini. Masuk atau daftar dulu — setelah itu data dimuat dari database dan tiap perubahan tersinkron otomatis. localStorage hanya cache offline di perangkat ini.</p>
-    <div class="seg mb" role="group" aria-label="Mode akun">
-      <button type="button" id="authModeLogin" class="on">Masuk</button>
-      <button type="button" id="authModeRegister">Daftar akun baru</button>
-    </div>
-    <form id="authForm" novalidate onsubmit="return false">
-      <div class="field"><label class="flabel" for="authEmail">Email</label>
-        <input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="nama@email.com" required></div>
-      <div class="field"><label class="flabel" for="authPassword">Password</label>
-        <input type="password" id="authPassword" autocomplete="current-password" placeholder="Minimal 8 karakter" required></div>
-      <button class="btn primary block" id="authSubmit" type="submit">Masuk</button>
-    </form>
-    <p class="hint mt" id="authStatus" role="status">Memeriksa sesi…</p>
-    <p class="hint" style="margin-bottom:0">Pertama kali di sini? Ketuk <b>Daftar akun baru</b>, isi email + password (min. 8 karakter), langsung masuk. Kalau akunmu masih kosong dan perangkat ini punya data lama, data itu diunggah ke akunmu. Lupa password? Belum ada reset otomatis — simpan baik-baik, dan rajin Export JSON sebagai cadangan.</p>
-  </div>
-</div>
-
 <div id="toasts" aria-live="polite"></div>
 
-<script src="app.js?v=8" defer></script>
+<script src="app.js?v=9" defer></script>
 
 
 

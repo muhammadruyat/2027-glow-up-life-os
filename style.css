@@ -355,13 +355,6 @@ canvas.chart{width:100%;max-width:100%;height:220px;display:block}
 
 /* ---------- v8: gerbang login, dropdown gadget & banding, target editable ---------- */
 input[type=email]{width:100%;min-height:48px;padding:11px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:inherit}
-#authGate{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto;background:rgba(4,8,16,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-#authGate[hidden]{display:none}
-.auth-card{width:100%;max-width:440px;margin:auto;padding:26px 22px;border-radius:26px;border:1px solid var(--line);background:linear-gradient(165deg,var(--card2),var(--card) 60%,rgba(255,255,255,.02));box-shadow:0 30px 80px rgba(0,0,0,.55)}
-.auth-card h2{margin:10px 0 8px;font-size:1.45rem;letter-spacing:-.02em}
-.auth-card .hint{color:var(--muted);font-size:.9rem;line-height:1.55}
-.auth-logo{width:56px;height:56px;font-size:1.7rem;display:flex;align-items:center;justify-content:center}
-#authStatus{font-weight:650}
 .gadget-placeholder{border:1.5px dashed var(--line);border-radius:16px;padding:18px 14px;text-align:center;color:var(--muted);margin:0;line-height:1.55}
 .gadget-detail h4{margin:2px 0 4px;font-size:1.12rem;overflow-wrap:anywhere}
 .spec-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.9rem}

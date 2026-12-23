@@ -8,8 +8,9 @@ Bahasa Indonesia, mobile-first, tema dark glassmorphism obsidian.
 
 ## Cara menjalankan lokal
 
-Tidak ada build step, tetapi sejak v8 aplikasi butuh backend
-(`_worker.js` + database D1) untuk akun & penyimpanan utama. Jalankan
+Tidak ada build step, tetapi aplikasi butuh backend
+(`_worker.js` + database D1) untuk penyimpanan utama — **tanpa login**
+(v9, pilihan pemilik): buka situs langsung masuk aplikasi. Jalankan
 lokal dengan Wrangler Pages:
 
 ```bash
@@ -17,9 +18,9 @@ npx wrangler pages dev . --d1 DB=2027-glow-up-life-os-db
 # lalu buka URL localhost yang ditampilkan
 ```
 
-Server statis biasa (`python3 -m http.server`, `file://`) hanya
-menampilkan gerbang login dengan pesan database tidak terjangkau —
-data sengaja tidak dialihkan diam-diam ke localStorage.
+Server statis biasa (`python3 -m http.server`, `file://`) tetap membuka
+aplikasi dari cache offline dengan status database tidak terjangkau;
+perubahan diantrekan sampai backend terjangkau lagi.
 
 ## Deploy ke Cloudflare Pages (via GitHub)
 
@@ -43,10 +44,11 @@ config production + preview Pages project. Tidak ada secret di repo.
 | `index.html` + `style.css` + `app.js` | Aplikasi SPA (Chart.js via CDN opsional, ada fallback canvas) |
 | `manifest.webmanifest` | Manifest PWA |
 | `icon.svg` | Ikon aplikasi (SVG teks) |
-| `sw.js` | Service worker: cache shell v8, network-first, `/api/*` tidak pernah di-cache |
-| `_worker.js` | Pages Functions: `/api/health`, auth email+password (PBKDF2+salt, sesi hash di D1, cookie HttpOnly), `GET/PUT /api/state` |
+| `sw.js` | Service worker: cache shell v9, network-first, `/api/*` tidak pernah di-cache |
+| `_worker.js` | Pages Functions tanpa login: `/api/health`, `GET/PUT /api/state` (satu state bersama di D1) |
 | `wrangler.jsonc` | Konfigurasi Pages + binding D1 `DB` |
-| `migrations/0001_init.sql` | Skema D1: `users`, `sessions`, `user_state`, `login_attempts` |
+| `migrations/0001_init.sql` | Skema D1 lama (akun, tidak lagi dipakai sejak v9) |
+| `migrations/0002_single_state.sql` | Skema D1 v9: `single_state` (tanpa login) |
 | `.gitignore` | Abaikan file OS/editor & file cadangan export |
 
 ## Fitur
@@ -111,11 +113,11 @@ config production + preview Pages project. Tidak ada secret di repo.
   Ryzen 5, Dell Latitude 5410, HP EliteBook 840 G6 (kelas ±Rp3,5 jt).
   Harga tidak ditulis presisi — cek harga & COD di Jogja. Checklist COD
   tetap, budget target editable sinkron ETA.
-- **Akun & database (v8)** — daftar/masuk email+password; data utama di
-  Cloudflare D1 per akun, dimuat saat login dan disinkron debounce tiap
-  `save()`. Tanpa login tampil gerbang login. localStorage hanya cache
-  offline + antrean sinkron. Akun kosong pertama kali mengunggah data
-  lokal perangkat itu (migrasi). Export/Import JSON tetap ada.
+- **Database tanpa login (v9)** — buka situs langsung masuk aplikasi;
+  data utama satu state bersama di Cloudflare D1, dimuat saat dibuka dan
+  disinkron debounce tiap `save()`. localStorage hanya cache offline +
+  antrean sinkron. Export/Import JSON tetap ada. ⚠️ Tanpa login, siapa
+  pun yang punya link bisa mengubah data — jangan bagikan link-nya.
 - **Pusat Pengingat Web** — 4 jadwal (skincare pagi 07.15, re-apply
   sunscreen 12.30, rutinitas malam 21.00, eksfoliasi Rabu & Minggu 21.00),
   toggle aktif/nonaktif tersimpan, hitung mundur pengingat berikutnya yang
@@ -135,13 +137,13 @@ notifikasinya lebih andal.
 
 ## Privasi
 
-- Data aplikasi tersimpan di database D1 milik akun pengguna (password
-  di-hash PBKDF2+salt, token sesi disimpan sebagai hash, cookie HttpOnly).
+- Data aplikasi tersimpan di database D1 sebagai satu state bersama
+  **tanpa login** (pilihan pemilik): siapa pun yang punya link situs
+  bisa membaca & mengubahnya.
 - Gemini API Key **tidak** ikut ke database — hanya di perangkat pengguna,
   dan hanya dikirim ke Google (`generativelanguage.googleapis.com`) saat
   pengguna menekan tombol analisis foto.
-- Tidak ada analytics. Belum ada reset password otomatis — simpan password
-  baik-baik dan rajin Export JSON.
+- Tidak ada analytics. Rajin Export JSON sebagai cadangan.
 
 ## Deploy
 
