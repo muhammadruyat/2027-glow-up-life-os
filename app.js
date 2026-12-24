@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v16: 13 kandidat HP + 10 laptop maks Rp4,5jt Rp3jt wajib 5G+microSD, trio baterai badag baru).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v17: 16 kandidat HP + 13 laptop maks Rp4,5jt, HP Rp3jt wajib 5G+microSD, deep research greget 24 Des 2026).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -137,6 +137,7 @@ function defaultState() {
     currentPhone: "Poco X3 NFC", /* HP pengguna sekarang: baseline upgrade kandidat HP */
     hpBudgetV14: true, /* budget HP maks Rp3jt sudah diterapkan (migrasi sekali jalan) */
     laptopBudgetV16: true, /* budget laptop maks Rp4,5jt sudah diterapkan (migrasi sekali jalan) */
+    catalogVersion: 17, /* katalog gadget v17: HP 16 + laptop 13 (migrasi sekali jalan) */
     reminders: { pagi: true, siang: true, malam: true, eksfo: true },
     lastFired: {},
     geminiKey: ""
@@ -193,7 +194,8 @@ var COD_ITEMS = [
   "HP: tray microSD benar-benar ada & terbaca (dedicated/hybrid sesuai spek kandidat) + sinyal 5G muncul dengan SIM-mu — semua kandidat wajib 5G + microSD",
   "Laptop GPU: cek GPU persis di Device Manager/GPU-Z (MX250: 1D13=25W bagus, 1D52=10W lemah; Ryzen Vega sesuai spek kandidat), tes game/editing ringan 10 menit cek suhu & throttling",
   "Harga listing berubah-ubah — cek ulang harga & kondisi unit saat COD, jangan jadikan harga lama patokan mati",
-  "COD di tempat ramai/terang, jangan transfer duluan ke orang tak dikenal"
+  "COD di tempat ramai/terang, jangan transfer duluan ke orang tak dikenal",
+  "Laptop NEC VersaPro VK540C: coba keyboard layout Jepang non-backlit 10 menit, cek CPU persis 5500U vs 5650U di Task Manager, battery report (baterai ±33Wh, klaim 2–3 jam), RAM 8GB soldered tidak bisa upgrade, charger ori + port USB-C charging"
 ];
 
 var REMINDERS = [
@@ -270,6 +272,32 @@ function applyLaptopBudgetV16(s) {
   if (s.roadmapAmounts && Number(s.roadmapAmounts.targetLaptop) === 3500000) delete s.roadmapAmounts.targetLaptop;
   return true;
 }
+
+/* Migrasi katalog v17 (sekali jalan, catalogVersion naik satu ke 17):
+   katalog statis bertambah HP +3 (total 16) & laptop +3 (total 13)
+   dari deep research 24 Des 2026. Migrasi ini HANYA menaikkan
+   catalogVersion dan membersihkan pilihan gadget yang id-nya sudah
+   tidak ada; editan pengguna (target/nominal/pilihan valid/data
+   keuangan) TIDAK ditimpa. Dipanggil sebelum pengisian default agar
+   state lama tanpa catalogVersion terdeteksi. */
+var GADGET_IDS_V17 = ["infinix-gt-10-pro-5g","realme-12-plus-5g","samsung-a34-5g",
+  "poco-m7-pro-5g","tecno-pova-6-pro-5g","iqoo-z9x-5g","samsung-a25-5g",
+  "tecno-pova-7-5g","iqoo-z7x-5g","samsung-m34-5g","oppo-reno-11f-5g",
+  "redmi-note-14-5g","vivo-v30e-5g","samsung-galaxy-m54-5g","realme-15t-5g",
+  "oppo-a6-pro-5g","thinkpad-x390","thinkpad-l480","dell-latitude-7490",
+  "thinkpad-x395","thinkpad-x280","thinkpad-l490","thinkpad-x13-gen2-amd",
+  "thinkpad-l14-gen1-amd","hp-elitebook-745-g6","acer-aspire5-a514-52g-mx250",
+  "nec-versapro-vk540c","acer-aspire5-a515-45","thinkpad-e14-gen4-amd"];
+function applyCatalogV17(s) {
+  if (!s || typeof s !== "object" || Number(s.catalogVersion) >= 17) return false;
+  s.catalogVersion = 17;
+  if (s.gadgetPick && typeof s.gadgetPick === "object") {
+    ["hp","hpA","hpB","laptop","laptopA","laptopB"].forEach(function (k) {
+      if (s.gadgetPick[k] && GADGET_IDS_V17.indexOf(s.gadgetPick[k]) < 0) s.gadgetPick[k] = "";
+    });
+  }
+  return true;
+}
 var LS_KEY = "lifeos2027.v2"; /* kunci baru: data lama tidak dimuat, mulai dari 0 */
 var state = loadState();
 function loadState() {
@@ -277,6 +305,7 @@ function loadState() {
     var raw = localStorage.getItem(LS_KEY);
     if (!raw) return defaultState();
     var s = JSON.parse(raw), d = defaultState();
+    applyCatalogV17(s); /* sebelum default diisi, agar state lama terdeteksi */
     for (var k in d) if (s[k] === undefined) s[k] = d[k];
     /* Migrasi v7: Kebutuhan Bahan kini daftar statis saja — buang state
        bahan lama (harga/edit/sinkron v6) agar tidak error & tidak dipakai. */
@@ -1734,9 +1763,9 @@ function initGym() {
   };
 }
 
-/* ---------- Gadget & UT: dropdown + banding (v16: HP 13 kandidat, laptop 10 maks Rp4,5jt MX/AMD) ----------
+/* ---------- Gadget & UT: dropdown + banding (v17: HP 16 kandidat, laptop 13 maks Rp4,5jt MX/AMD) ----------
    Spek detail HANYA tampil setelah model dipilih dari dropdown.
-   Harga second Jogja dari riset ulang 23 Des 2026 (sumber utama
+   Harga second Jogja dari riset ulang 23–24 Des 2026 (sumber utama
    FB Marketplace DIY): kisaran listing + platform + tanggal cek.
    Kandidat HP budget maks Rp3jt, SEMUA wajib 5G + slot microSD +
    baterai >=5.000mAh (syarat pengguna); spek microSD/5G tiap model
@@ -1989,7 +2018,67 @@ var HP_MODELS = [
              "Lainnya": "NFC, IP64" },
     plus: ["Baterai 5.500mAh + AMOLED lengkung + kamera depan 32MP", "Fullset patokan masih di bawah plafon"],
     minus: ["⚠️ Listing tunggal ±2 bulan + OIS tidak pasti", "Gaming kelas menengah, cas 44W"],
-    cocok: "Baterai awet + layar/kamera selfie bagus, asal unitnya masih ada & OIS terverifikasi." }
+    cocok: "Baterai awet + layar/kamera selfie bagus, asal unitnya masih ada & OIS terverifikasi." },
+  { id: "samsung-galaxy-m54-5g", name: "Samsung Galaxy M54 5G (bekas)", budget: "Budget maks Rp3 jt (bekas)",
+    priceShort: "Rp2,45–2,999jt · 📸108MP OIS",
+    badge: "📸 108MP OIS + 🔋6.000mAh · cas 25W (kompromi) · skor 7,9",
+    gamingNote: "FF rata kanan lancar; ML high kelas 60–90fps; emulator PS2 ringan–menengah 1× resolusi (Exynos 1380 bisa hangat di sesi panjang, turunkan setting game berat).",
+    upgrade: "Upgrade dari X3 NFC: Exynos 1380 + Super AMOLED+ 120Hz + kamera 108MP OIS + ultrawide + selfie 32MP + baterai 6.000mAh + 5G + microSD (turun: cas 25W vs 33W — kompromi, fingerprint samping)",
+    price: "Rp2,45–2,999jt · median ±Rp2,72jt (n=2 listing valid ≤budget) · FB Marketplace Jogja/DIY · dicek 24 Des 2026 (8/128 lengkap lecet Sleman Rp2,45jt; 8/256 fullset garansi toko 7 hari Yogyakarta Rp2,999jt; unit gantian LCD Rp2,80jt — abaikan)",
+    trap: "Bedakan M54 vs M34 (Exynos 1280) vs M55. Cek layar AMOLED ori (shadow/gantian LCD beredar), IMEI SEIN, adaptor 25W terpisah (paket Samsung tanpa adaptor). Listing termurah berumur ±5 bulan — konfirmasi stok.",
+    scores: { gaming: 7.5, baterai: 10, cas: 4.5, kamera: 8.8, microsd: 8 },
+    specs: { "Layar": "6,7\" Super AMOLED+ 120Hz, Full HD+",
+             "Chipset": "Samsung Exynos 1380 (5nm)",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 128–256 GB",
+             "microSD": "✅ Ada — hybrid (berbagi slot SIM), maks 1TB",
+             "Kamera": "108 MP OIS + 8 MP ultrawide + 2 MP makro; depan 32 MP, video 4K@30",
+             "Baterai": "6.000 mAh 🔋",
+             "Cas": "25W (kompromi: lebih lambat dari X3 NFC, adaptor terpisah)",
+             "Lainnya": "NFC, speaker stereo, fingerprint samping" },
+    plus: ["Satu-satunya di daftar: 108MP OIS + ultrawide + baterai 6.000mAh dalam satu bodi", "AMOLED+ 120Hz + selfie 32MP, median Jogja ±Rp2,72jt di bawah plafon"],
+    minus: ["Cas 25W paling lambat — kompromi dinyatakan", "Listing valid ≤budget hanya 2, wajib cek layar ori/shadow"],
+    cocok: "Kamera + baterai Samsung paling greget, rela cas pelan." },
+  { id: "realme-15t-5g", name: "Realme 15T 5G (bekas)", budget: "Budget maks Rp3 jt (bekas)",
+    priceShort: "Rp2,75–2,95jt · 🔋7.000mAh",
+    badge: "🔋 Baterai 7.000mAh terbesar di daftar · cas 60W · skor 7,9",
+    gamingNote: "FF lancar menengah–tinggi; ML high kelas 60fps; emulator PS2 ringan 1× resolusi. Dimensity 6400 Max kelas entry — bukan lompatan gaming dari X3 NFC, menangnya di baterai/cas/layar.",
+    upgrade: "Upgrade dari X3 NFC: baterai 7.000mAh (vs 5.160) + cas 60W (vs 33W) + AMOLED + selfie 50MP + 5G + microSD + IP66/68/69 (kompromi: kamera belakang tanpa OIS/ultrawide, storage patokan 128GB, chipset entry)",
+    price: "Rp2,75–2,95jt · median Rp2,75jt (n=9 listing DIY) · FB Marketplace Jogja/DIY · dicek 24 Des 2026 (8/128 hp+cas normal nominus Rp2,75jt beberapa listing Bantul; ex-display like new Rp2,95jt — listing melimpah, paling aman dicari di trio baru)",
+    trap: "Bedakan 15T 5G (microSD ada) vs Realme 15 5G base (tanpa microSD, Rp3,1jt+) vs 14T. Adaptor bawaan wajib ikut agar cas 60W tercapai; unit ex-display cek battery health + garansi.",
+    scores: { gaming: 6.9, baterai: 10, cas: 8.5, kamera: 6.8, microsd: 8 },
+    specs: { "Layar": "6,57\" AMOLED 120Hz, Full HD+",
+             "Chipset": "MediaTek Dimensity 6400 Max (6nm) — gaming kelas entry (kompromi)",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 128 GB (varian patokan; ada 256GB) UFS 2.2",
+             "microSD": "✅ Ada — hybrid (berbagi slot SIM), maks 2TB",
+             "Kamera": "50 MP (tanpa OIS/ultrawide) + 2 MP B&W; depan 50 MP",
+             "Baterai": "7.000 mAh Si/C — terbesar di seluruh daftar 🔋",
+             "Cas": "60W (adaptor bawaan wajib ikut) + bypass charging",
+             "Lainnya": "IP66/68/69" },
+    plus: ["Baterai 7.000mAh terbesar di daftar + cas 60W + IP rating", "Listing Jogja melimpah (n=9), median Rp2,75jt aman di bawah plafon"],
+    minus: ["Chipset entry, kamera belakang tanpa OIS/ultrawide", "Storage patokan 128GB — microSD menolong"],
+    cocok: "Baterai paling badag buat kerja seharian, game secukupnya." },
+  { id: "oppo-a6-pro-5g", name: "Oppo A6 Pro 5G (bekas)", budget: "Budget maks Rp3 jt (bekas, listing tunggal ⚠️)",
+    priceShort: "±Rp2,95jt ⚠️ tunggal · 🔋7.000mAh/80W",
+    badge: "⚠️ LISTING TUNGGAL · 🔋⚡ 7.000mAh + 80W · skor 7,9",
+    gamingNote: "FF/ML menengah–tinggi lancar; emulator PS2 ringan 1× resolusi. Ini HP baterai, bukan HP gaming — chipset entry setara Realme 15T.",
+    upgrade: "Upgrade dari X3 NFC: baterai 7.000mAh + cas 80W (2,4× lipat) + AMOLED + IP69 + 5G + microSD (kompromi: chipset entry, kamera tanpa OIS/ultrawide, RAM listing perlu dibuktikan)",
+    price: "±Rp2,95jt ⚠️ LISTING TUNGGAL ≤Rp3jt · FB Marketplace Jogja/DIY · dicek 24 Des 2026 (fullset lecet normal Yogyakarta 23 Des — satu-satunya ≤budget, risiko ketersediaan; pembanding 8/256 like new Rp3,65jt di atas budget)",
+    trap: "⚠️ Penjual menulis 6/256GB padahal varian resmi Indonesia 8/256 — verifikasi RAM + chipset Dimensity 6300 + sinyal 5G saat COD, risiko tertukar A6 Pro 4G (Helio G100, bentuk sama). Cas SUPERVOOC 80W ori wajib ikut. Jangan transfer duluan.",
+    scores: { gaming: 6.8, baterai: 10, cas: 10, kamera: 6.3, microsd: 8 },
+    specs: { "Layar": "6,57\" AMOLED 120Hz, Full HD+",
+             "Chipset": "MediaTek Dimensity 6300 (6nm) — gaming kelas entry (kompromi)",
+             "Jaringan": "5G ✅ (wajib dibuktikan di unit listing tunggal)",
+             "RAM / Storage": "8 GB / 256 GB resmi Indonesia (listing menulis 6/256 ⚠️ verifikasi) UFS 2.2",
+             "microSD": "✅ Ada — hybrid (berbagi slot SIM)",
+             "Kamera": "50 MP (tanpa OIS/ultrawide) + 2 MP mono; depan 16 MP",
+             "Baterai": "7.000 mAh 🔋",
+             "Cas": "80W SUPERVOOC ⚡",
+             "Lainnya": "IP66/68/69, NFC" },
+    plus: ["Combo 7.000mAh + cas 80W tidak ada tandingannya di daftar", "AMOLED + IP69, harga patokan di bawah plafon"],
+    minus: ["⚠️ Listing tunggal + jebakan varian 6/256 vs resmi 8/256 / tertukar versi 4G", "Chipset entry, kamera tanpa OIS/ultrawide"],
+    cocok: "Baterai+cas paling badag, asal unit tunggalnya terbukti varian 5G asli saat COD." }
 
 ];
 var LAPTOP_MODELS = [
@@ -2146,7 +2235,55 @@ var LAPTOP_MODELS = [
              "Port": "USB-C, HDMI, RJ-45, USB-A" },
     plus: ["Satu-satunya GPU diskrit MX250 yang lolos budget Jogja", "i5 gen 10 + layar FHD IPS, editing/gaming ringan terbantu CUDA"],
     minus: ["Harga mepet plafon, unit 4,35jt saja yang masuk", "RAM maks 12GB, MX250 10W wajib ditolak"],
-    cocok: "GPU diskrit buat editing/gaming ringan, asal terbukti MX250 25W." }
+    cocok: "GPU diskrit buat editing/gaming ringan, asal terbukti MX250 25W." },
+  { id: "nec-versapro-vk540c", name: "NEC VersaPro VK540C Ryzen 5 (bekas)", budget: "Budget maks Rp4,5 jt (bekas)",
+    priceShort: "Rp3,35–3,85jt · ±971g · skor 8,75",
+    badge: "🎮 Ryzen 5 5500U + Vega 7 · ±971g · skor akhir 8,75",
+    price: "Rp3,35–3,85jt · median Rp3,35jt (7 listing DIY) · FB Marketplace Jogja/DIY · dicek 24 Des 2026 (terbaru Sleman 23 Des Rp3,85jt garansi 14 hari; beberapa Rp3,35jt Agu–Sep — sisa budget cukup buat SSD 512GB)",
+    trap: "Keyboard layout Jepang non-backlit — coba 10 menit. Baterai ±33Wh klaim 2–3 jam, RAM 8GB soldered tidak bisa upgrade. Klaim CPU konflik 5500U/5650U antar-listing — cek Task Manager. Merek NEC langka, sparepart/servis lokal terbatas.",
+    scores: { kuliah: 8.6, multitasking: 8.6, gpu: 8.4, portabilitas: 9.6 },
+    specs: { "CPU": "AMD Ryzen 5 5500U (6 core/12 thread) — verifikasi vs klaim 5650U di Task Manager",
+             "GPU": "AMD Radeon Vega 7 (terintegrasi Ryzen — gaming ringan/editing kuat)",
+             "RAM": "8 GB LPDDR4X soldered — TIDAK bisa upgrade",
+             "Storage": "SSD NVMe 128 GB (sempit — sisa budget buat ganti 512GB)",
+             "Layar": "13,3\" Full HD IPS",
+             "Bobot": "±971 g — paling ringan di daftar",
+             "Port": "USB-C, USB-A, HDMI, SDXC (cek unit)" },
+    plus: ["Performa setara X13 Gen 2 dengan harga median Rp3,35jt + bobot di bawah 1 kg", "Sisa budget ±650rb–1,15jt cukup buat SSD 512GB", "7 listing DIY, ada yang segar 23 Des"],
+    minus: ["Keyboard Jepang non-backlit, baterai ±33Wh cuma 2–3 jam", "RAM soldered 8GB, SSD 128GB sempit, sparepart langka"],
+    cocok: "Paling greget per rupiah buat kuliah mobile, asal terima keyboard Jepang + sering colok cas." },
+  { id: "acer-aspire5-a515-45", name: "Acer Aspire 5 A515-45 Ryzen 5 (bekas)", budget: "Budget maks Rp4,5 jt (bekas, pas batas ⚠️)",
+    priceShort: "±Rp4,50jt pas batas ⚠️ · skor 8,33",
+    badge: "🎮 Ryzen 5 5500U + Vega 7 · SSD 512GB · skor akhir 8,33",
+    price: "±Rp4,50jt pas batas ⚠️ · FB Marketplace Jogja/DIY · dicek 24 Des 2026 (8+ listing semua Rp4,50jt Yogyakarta/Sleman Sep — kemungkinan repost toko, listing lama wajib konfirmasi stok dulu)",
+    trap: "⚠️ Harga pas plafon + listing lama/repost — konfirmasi stok, nego agar ada ruang tambah RAM. RAM bawaan single-channel menahan Vega 7; panel 45% NTSC kusam untuk editing warna.",
+    scores: { kuliah: 8.8, multitasking: 9.0, gpu: 8.3, portabilitas: 6.8 },
+    specs: { "CPU": "AMD Ryzen 5 5500U (6 core/12 thread)",
+             "GPU": "AMD Radeon Vega 7 (terintegrasi Ryzen — naik dengan RAM dual-channel)",
+             "RAM": "8 GB DDR4 + slot kosong, maks 24 GB — bisa upgrade dual-channel",
+             "Storage": "SSD NVMe 512 GB + bay 2,5\"",
+             "Layar": "15,6\" Full HD IPS 45% NTSC",
+             "Bobot": "±1,76–1,80 kg — paling berat di daftar",
+             "Port": "USB-C, HDMI, RJ-45, USB-A (cek unit); baterai 48Wh, backlit + fingerprint" },
+    plus: ["Layar 15,6\" + SSD 512GB + jalur upgrade RAM yang tidak dimiliki X13", "Ryzen 5 6-core + Vega 7 kencang buat multitasking"],
+    minus: ["⚠️ Pas batas Rp4,50jt, listing lama/repost konfirmasi stok", "Berat 15,6\", RAM single-channel menahan Vega, panel 45% NTSC"],
+    cocok: "Layar besar + SSD lega + upgrade RAM, rela berat dan harga mepet." },
+  { id: "thinkpad-e14-gen4-amd", name: "Lenovo ThinkPad E14 Gen 4 AMD (bekas)", budget: "Budget maks Rp4,5 jt (bekas)",
+    priceShort: "±Rp3,85jt · skor 8,31",
+    badge: "🎮 Ryzen 3 5425U Zen 3 + Vega 7 · skor akhir 8,31",
+    price: "±Rp3,85jt · FB Marketplace Jogja/DIY · dicek 24 Des 2026 (2 listing 1 toko Yogyakarta/Sleman Nov–Des, garansi toko 1 bulan)",
+    trap: "Panel bisa TN 250 nits vs IPS 300 nits — cek sudut pandang unit. Klaim baterai ±2 jam jauh di bawah spek — cek battery report (wear). SSD 128GB, tapi slot M.2 kedua kosong.",
+    scores: { kuliah: 8.7, multitasking: 8.2, gpu: 8.2, portabilitas: 8.0 },
+    specs: { "CPU": "AMD Ryzen 3 5425U Zen 3 (4 core/8 thread)",
+             "GPU": "AMD Radeon Vega 7 (terintegrasi Ryzen — di atas L14 Gen 1 Vega 5)",
+             "RAM": "8 GB soldered + 1 slot SO-DIMM, maks 40 GB — bisa upgrade",
+             "Storage": "SSD 128 GB, 2 slot M.2 (2242+2280) — upgrade gampang",
+             "Layar": "14\" Full HD (TN/IPS — wajib cek unit)",
+             "Bobot": "±1,59 kg",
+             "Port": "USB-C PD+DP, HDMI, RJ-45, USB-A" },
+    plus: ["ThinkPad termuda di budget: 2 slot SSD + slot RAM maks 40GB", "Vega 7 Zen 3, garansi toko 1 bulan di listing patokan"],
+    minus: ["Jebakan panel TN vs IPS + klaim baterai 2 jam cek report", "CPU 4-core kalah multitasking dari 5500U/5650U, SSD 128GB"],
+    cocok: "ThinkPad modern upgrade-able buat UT awet, asal panel IPS & baterai sehat." }
 
 ];
 function gadgetModel(list, id) {
@@ -2544,11 +2681,12 @@ function applyServerState(serverState) {
   var localKey = state.geminiKey || "";
   var d = defaultState();
   var s = serverState && typeof serverState === "object" ? serverState : {};
+  var catalogMigrated = applyCatalogV17(s); /* sebelum default diisi */
   for (var k in d) if (s[k] === undefined) s[k] = d[k];
   delete s.bahan;
   if (!s.roadmap || typeof s.roadmap !== "object" || Array.isArray(s.roadmap)) s.roadmap = {};
   sanitizeRoadmapAmounts(s);
-  if (applyHpBudgetV14(s) || applyLaptopBudgetV16(s)) syncPending = true; /* persist migrasi budget ke D1 */
+  if (catalogMigrated || applyHpBudgetV14(s) || applyLaptopBudgetV16(s)) syncPending = true; /* persist migrasi katalog/budget ke D1 */
   s.geminiKey = localKey; /* key tetap lokal perangkat ini */
   state = s;
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
@@ -2622,6 +2760,7 @@ function initData() {
       if (!data || typeof data !== "object" || !Array.isArray(data.targets))
         throw new Error("format tidak dikenal");
       var d = defaultState();
+      applyCatalogV17(data); /* sebelum default diisi */
       for (var k in d) if (data[k] === undefined) data[k] = d[k];
       delete data.bahan; /* backup lama: bahan kini daftar statis */
       if (!data.gadgetPick) data.gadgetPick = defaultState().gadgetPick;
