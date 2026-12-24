@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v15: 10 kandidat HP Rp3jt wajib 5G+microSD, trio baterai badag baru).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v16: 13 kandidat HP + 10 laptop maks Rp4,5jt Rp3jt wajib 5G+microSD, trio baterai badag baru).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -84,7 +84,7 @@ function defaultState() {
     ],
     targets: [
       { id: "hp", label: "HP second Jogja (kelas Rp3 jt)", icon: "📱", amount: 3000000 },
-      { id: "laptop", label: "Laptop UT second Jogja (kelas Rp3,5 jt)", icon: "💻", amount: 0 },
+      { id: "laptop", label: "Laptop UT second Jogja (maks Rp4,5 jt)", icon: "💻", amount: 4500000 },
       { id: "ukt", label: "UKT UT (semester pertama)", icon: "🎓", amount: 0 }
     ],
     transactions: [],
@@ -136,6 +136,7 @@ function defaultState() {
     gadgetPick: { hp: "", hpA: "", hpB: "", laptop: "", laptopA: "", laptopB: "" },
     currentPhone: "Poco X3 NFC", /* HP pengguna sekarang: baseline upgrade kandidat HP */
     hpBudgetV14: true, /* budget HP maks Rp3jt sudah diterapkan (migrasi sekali jalan) */
+    laptopBudgetV16: true, /* budget laptop maks Rp4,5jt sudah diterapkan (migrasi sekali jalan) */
     reminders: { pagi: true, siang: true, malam: true, eksfo: true },
     lastFired: {},
     geminiKey: ""
@@ -190,6 +191,7 @@ var COD_ITEMS = [
   "HP: cek IMEI terdaftar & sinyal semua operator jalan (waspada IMEI belum aktif), LCD ori vs bekas gantian (kerapian lem, fingerprint, warna layar)",
   "Laptop: cek resolusi layar benar FHD 1920×1080 di pengaturan (bukan HD 1366×768), CPU persis gen 8/Ryzen 5 Pro (bukan gen 7/Ryzen 3), baterai health & tahan berapa jam",
   "HP: tray microSD benar-benar ada & terbaca (dedicated/hybrid sesuai spek kandidat) + sinyal 5G muncul dengan SIM-mu — semua kandidat wajib 5G + microSD",
+  "Laptop GPU: cek GPU persis di Device Manager/GPU-Z (MX250: 1D13=25W bagus, 1D52=10W lemah; Ryzen Vega sesuai spek kandidat), tes game/editing ringan 10 menit cek suhu & throttling",
   "Harga listing berubah-ubah — cek ulang harga & kondisi unit saat COD, jangan jadikan harga lama patokan mati",
   "COD di tempat ramai/terang, jangan transfer duluan ke orang tak dikenal"
 ];
@@ -249,6 +251,25 @@ function applyHpBudgetV14(s) {
   }
   return true;
 }
+
+/* Migrasi v16 (sekali jalan): budget laptop naik maks Rp4.500.000.
+   Target laptop lama 0/Rp3,5jt -> Rp4,5jt + label maks Rp4,5jt,
+   nominal Roadmap targetLaptop lama Rp3,5jt dibuang (plan baru
+   Rp4,5jt). Data lain tidak disentuh; flag laptopBudgetV16 membuat
+   edit pengguna sesudahnya tidak ditimpa lagi. */
+function applyLaptopBudgetV16(s) {
+  if (!s || s.laptopBudgetV16) return false;
+  s.laptopBudgetV16 = true;
+  if (Array.isArray(s.targets)) {
+    s.targets.forEach(function (t) {
+      if (t.id !== "laptop") return;
+      if (typeof t.label === "string") t.label = t.label.replace(/kelas Rp3,5\s*jt/g, "maks Rp4,5 jt");
+      if (!Number(t.amount) || Number(t.amount) === 3500000) t.amount = 4500000;
+    });
+  }
+  if (s.roadmapAmounts && Number(s.roadmapAmounts.targetLaptop) === 3500000) delete s.roadmapAmounts.targetLaptop;
+  return true;
+}
 var LS_KEY = "lifeos2027.v2"; /* kunci baru: data lama tidak dimuat, mulai dari 0 */
 var state = loadState();
 function loadState() {
@@ -263,7 +284,7 @@ function loadState() {
     if (!s.currentPhone) s.currentPhone = d.currentPhone;
     if (!s.roadmap || typeof s.roadmap !== "object" || Array.isArray(s.roadmap)) s.roadmap = {};
     sanitizeRoadmapAmounts(s);
-    applyHpBudgetV14(s);
+    applyHpBudgetV14(s); applyLaptopBudgetV16(s);
     if (!Array.isArray(s.targets) || !s.targets.length) s.targets = d.targets;
     if ("bahan" in s) {
       delete s.bahan;
@@ -414,7 +435,7 @@ var ROADMAP_PLAN = {
   prorateXL: 759535, sisaIServis: 510000, simC: 250000, timbanganSF400: 35000,
   gajiXL: 3175387, pengeluaranPlan: 1711107, targetHP: 3000000,
   maxim: 500000, topupMaxim: 50000, gym: 150000,
-  skincare1: 0, skincare2: 0, targetLaptop: 3500000, targetUKT: 3200000
+  skincare1: 0, skincare2: 0, targetLaptop: 4500000, targetUKT: 3200000
 };
 var ROADMAP_AMOUNT_LABELS = {
   danaAwal: "Dana awal", prorateXL: "Prorate XL", sisaIServis: "Sisa iServis",
@@ -1713,7 +1734,7 @@ function initGym() {
   };
 }
 
-/* ---------- Gadget & UT: dropdown + banding (v15: +3 kandidat baterai badag 6.000mAh) ----------
+/* ---------- Gadget & UT: dropdown + banding (v16: HP 13 kandidat, laptop 10 maks Rp4,5jt MX/AMD) ----------
    Spek detail HANYA tampil setelah model dipilih dari dropdown.
    Harga second Jogja dari riset ulang 23 Des 2026 (sumber utama
    FB Marketplace DIY): kisaran listing + platform + tanggal cek.
@@ -1910,15 +1931,75 @@ var HP_MODELS = [
              "Lainnya": "NFC, update Samsung panjang" },
     plus: ["Baterai 6.000mAh + kamera OIS + ultrawide + AMOLED — kamera terbaik di trio badag baru", "Harga patokan Rp2,65jt, di bawah plafon budget"],
     minus: ["Cas 25W paling lambat bareng A34/A25 — kompromi dinyatakan", "Listing Jogja tunggal + chipset gaming entry"],
-    cocok: "Baterai badag + kamera bagus buat ngonten, rela cas pelan & gaming secukupnya." }
+    cocok: "Baterai badag + kamera bagus buat ngonten, rela cas pelan & gaming secukupnya." },
+  { id: "oppo-reno-11f-5g", name: "Oppo Reno 11F 5G (bekas)", budget: "Budget maks Rp3 jt (bekas)",
+    priceShort: "Rp2,60–2,975jt",
+    gamingNote: "FF rata kanan lancar; ML high–ultra kelas 90–120fps; emulator PS2 ringan–menengah 1–2× resolusi game ringan.",
+    upgrade: "Upgrade dari X3 NFC: Dimensity 7050 + AMOLED 120Hz + cas 67W + 5G + microSD (turun: baterai 5.000 vs 5.160 mAh tipis, kamera tanpa OIS, microSD hybrid)",
+    price: "Rp2,60–2,975jt · FB Marketplace Jogja/DIY · dicek 24 Des 2026 (6 listing DIY valid, median ±Rp2,675jt; fullset Rp2,60jt & Rp2,95–2,975jt segar 20–23 Des, unit Jakal Rp2,65jt — paling aman dicari)",
+    trap: "Bedakan Reno 11F 5G (ada microSD) vs Reno 11/11 Pro (tanpa microSD). Cas SUPERVOOC 67W ori wajib ikut, kalau tidak cas cepatnya hilang.",
+    scores: { gaming: 7.8, baterai: 8, cas: 9, kamera: 7.5, microsd: 8 },
+    specs: { "Layar": "6,7\" AMOLED 120Hz, Full HD+",
+             "Chipset": "MediaTek Dimensity 7050 (6nm)",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 256 GB",
+             "microSD": "✅ Ada — hybrid (berbagi slot SIM), maks 2TB",
+             "Kamera": "64 MP (tanpa OIS) + 8 MP ultrawide + 2 MP makro; depan 32 MP",
+             "Baterai": "5.000 mAh",
+             "Cas": "67W SUPERVOOC",
+             "Lainnya": "NFC, IP65" },
+    plus: ["Listing Jogja banyak & segar, median jauh di bawah budget", "Cas 67W + AMOLED + ultrawide + kamera depan 32MP"],
+    minus: ["Kamera tanpa OIS", "MicroSD hybrid: pilih SIM kedua atau microSD"],
+    cocok: "Pilihan aman gampang dicari di Jogja: seimbang gaming, cas, kamera." },
+  { id: "redmi-note-14-5g", name: "Redmi Note 14 5G (bekas)", budget: "Budget maks Rp3 jt (bekas, listing tunggal)",
+    priceShort: "±Rp2,80jt ⚠️ tunggal",
+    gamingNote: "FF rata kanan lancar; ML high–ultra; emulator PS2 ringan–menengah 1–2× game ringan.",
+    upgrade: "Upgrade dari X3 NFC: AMOLED + kamera 108MP OIS + ultrawide + baterai 5.110mAh + cas 45W + 5G + microSD (turun: video maks 1080p, microSD hybrid)",
+    price: "±Rp2,80jt ⚠️ listing tunggal · FB Marketplace Jogja/DIY · dicek 24 Des 2026 (8/256 mulus segel garansi toko Kulon Progo 15 Nov — satu-satunya listing DIY ≤Rp3jt, konfirmasi ketersediaan dulu; pembanding fullset Rp3,25jt Bantul di atas budget)",
+    trap: "Listing tunggal ≤budget — jangan transfer duluan, konfirmasi unit masih ada. Bedakan Note 14 5G vs Note 14 4G (Helio G99) vs Note 14 Pro (lebih mahal).",
+    scores: { gaming: 7.8, baterai: 8.2, cas: 7, kamera: 8.8, microsd: 8 },
+    specs: { "Layar": "6,67\" AMOLED 120Hz, Full HD+",
+             "Chipset": "MediaTek Dimensity 7025-Ultra (6nm)",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 256 GB",
+             "microSD": "✅ Ada — hybrid (berbagi slot SIM), maks 1TB",
+             "Kamera": "108 MP OIS + 8 MP ultrawide + 2 MP makro; depan 20 MP (video maks 1080p)",
+             "Baterai": "5.110 mAh",
+             "Cas": "45W turbo charging",
+             "Lainnya": "NFC, IP64, speaker stereo" },
+    plus: ["Kamera 108MP OIS + ultrawide terbaik di trio baru", "Chipset sama dengan Poco M7 Pro, harga patokan di bawah budget"],
+    minus: ["⚠️ Listing tunggal ≤Rp3jt — risiko sudah laku", "Cas 45W, video maks 1080p"],
+    cocok: "Kamera OIS + gaming seimbang, asal unit tunggalnya masih ada." },
+  { id: "vivo-v30e-5g", name: "Vivo V30e 5G (bekas)", budget: "Budget maks Rp3 jt (bekas, listing tunggal)",
+    priceShort: "±Rp2,95jt ⚠️ tunggal · 🔋5.500mAh",
+    badge: "🔋 Baterai 5.500mAh · AMOLED lengkung",
+    gamingNote: "FF lancar setting tinggi; ML high kelas 60–90fps; emulator PS2 ringan 1× resolusi.",
+    upgrade: "Upgrade dari X3 NFC: AMOLED lengkung 120Hz + baterai 5.500mAh + cas 44W + 5G + microSD (kompromi: chipset gaming menengah, OIS tidak pasti — cek fisik)",
+    price: "±Rp2,95jt ⚠️ listing tunggal · FB Marketplace Jogja/DIY · dicek 24 Des 2026 (8/256 fullset Pandak Bantul 20 Okt — listing tunggal ≤Rp3jt sudah ±2 bulan, konfirmasi ketersediaan; batangan lain Rp3,10jt di atas budget)",
+    trap: "⚠️ OIS konflik sumber (GSMArena: India only) — skor dihitung tanpa OIS, cek fisik stabilisasi kamera saat COD. Listing tunggal tua, jangan transfer duluan.",
+    scores: { gaming: 7, baterai: 9, cas: 7, kamera: 8, microsd: 8 },
+    specs: { "Layar": "6,78\" AMOLED lengkung 120Hz, Full HD+",
+             "Chipset": "Qualcomm Snapdragon 6 Gen 1 (4nm)",
+             "Jaringan": "5G ✅",
+             "RAM / Storage": "8 GB / 256 GB",
+             "microSD": "✅ Ada — hybrid (berbagi slot SIM), maks 1TB",
+             "Kamera": "50 MP Sony IMX882 (OIS ⚠️ cek fisik) + 8 MP ultrawide; depan 32 MP",
+             "Baterai": "5.500 mAh",
+             "Cas": "44W FlashCharge",
+             "Lainnya": "NFC, IP64" },
+    plus: ["Baterai 5.500mAh + AMOLED lengkung + kamera depan 32MP", "Fullset patokan masih di bawah plafon"],
+    minus: ["⚠️ Listing tunggal ±2 bulan + OIS tidak pasti", "Gaming kelas menengah, cas 44W"],
+    cocok: "Baterai awet + layar/kamera selfie bagus, asal unitnya masih ada & OIS terverifikasi." }
+
 ];
 var LAPTOP_MODELS = [
-  { id: "thinkpad-x390", name: "Lenovo ThinkPad X390 (bekas)", budget: "Budget ±Rp3,5 jt (bekas, mepet)",
+  { id: "thinkpad-x390", name: "Lenovo ThinkPad X390 (bekas)", budget: "Budget maks Rp4,5 jt (bekas)",
     priceShort: "Rp3,55–5,00jt",
     price: "Rp3,55–5,00jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (median base 8/256 Rp3,65jt; unit target Rp3,55jt: Sleman bergaransi & Yogyakarta, nego wajar bisa masuk budget)",
     trap: "Varian layar HD vs FHD — wajib FHD. RAM soldered (8 GB tidak bisa upgrade; 16 GB ±Rp3,9–4,2jt lebih awet). X390 Yoga 2-in-1 tercampur hasil pencarian; klaim CPU gen 10 perlu verifikasi (X390 umumnya gen 8).",
-    scores: { kuliah: 8, multitasking: 7, portabilitas: 8.5 },
+    scores: { kuliah: 8, multitasking: 7, gpu: 5, portabilitas: 8.5 },
     specs: { "CPU": "Intel Core i5 gen 8 (mis. i5-8265U, 4 core/8 thread)",
+             "GPU": "Intel UHD Graphics 620 (terintegrasi — gaming/editing ringan saja)",
              "RAM": "8–16 GB soldered — TIDAK bisa upgrade, pilih 16 GB bila selisih kecil",
              "Storage": "SSD NVMe 256 GB (unit patokan)",
              "Layar": "13,3\" Full HD (ada varian HD — wajib cek, pilih FHD)",
@@ -1927,12 +2008,13 @@ var LAPTOP_MODELS = [
     plus: ["Ringan & ringkas, enak masuk tas tiap hari", "Bodi bisnis kokoh, keyboard ThinkPad enak", "Dua listing DIY Rp3,55jt — nego bisa masuk budget"],
     minus: ["RAM soldered — salah pilih kapasitas tidak bisa ditambah", "Tidak ada port LAN bawaan", "Harga mepet: unit bagus bisa di atas budget"],
     cocok: "Mobilitas tinggi: kuliah UT dari mana saja, asal RAM-nya cukup." },
-  { id: "thinkpad-l480", name: "Lenovo ThinkPad L480 (bekas)", budget: "Budget ±Rp3,5 jt (bekas)",
+  { id: "thinkpad-l480", name: "Lenovo ThinkPad L480 (bekas)", budget: "Budget maks Rp4,5 jt (bekas)",
     priceShort: "±Rp3,50jt",
     price: "±Rp3,50jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (Yogyakarta, mulus no minus — spek tidak dirinci di listing, wajib tanya CPU/RAM/SSD/layar; pembanding Rp3,70jt i5 gen 8 8/256, unit Rp2,70jt white spot + casing retak)",
     trap: "Jebakan utama: varian layar HD & CPU gen 7/i3-8130U (2 core). Wajib cek CPU persis i5 gen 8 + layar FHD sebelum deal.",
-    scores: { kuliah: 8.5, multitasking: 7, portabilitas: 5 },
+    scores: { kuliah: 8.5, multitasking: 7, gpu: 5, portabilitas: 5 },
     specs: { "CPU": "Intel Core i5-8250U/8350U gen 8 (4 core/8 thread) — verifikasi unit",
+             "GPU": "Intel UHD Graphics 620 (terintegrasi — gaming/editing ringan saja)",
              "RAM": "2 slot SO-DIMM DDR4, maks 32 GB — bisa upgrade",
              "Storage": "SSD M.2 2280 NVMe (atau 2,5\") — target 256 GB",
              "Layar": "14\" HD/FHD IPS — pilih yang FHD eksplisit",
@@ -1941,12 +2023,13 @@ var LAPTOP_MODELS = [
     plus: ["Performa setara T480, RAM upgradeable 2 slot", "Port lengkap termasuk LAN", "Masuk budget di listing Jogja"],
     minus: ["Bodi plastik lebih tebal/berat", "Baterai internal 45Wh (T480 punya baterai eksternal)", "Spek listing patokan tidak dirinci — wajib tanya & cek"],
     cocok: "Awet & upgrade murah untuk kuliah UT, tidak masalah bodi tebal." },
-  { id: "dell-latitude-7490", name: "Dell Latitude 7490 (bekas)", budget: "Budget ±Rp3,5 jt (bekas)",
+  { id: "dell-latitude-7490", name: "Dell Latitude 7490 (bekas)", budget: "Budget maks Rp4,5 jt (bekas)",
     priceShort: "±Rp3,20jt",
     price: "±Rp3,20jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (i5-8250U 8/512 layar 14\" FHD, baterai diklaim 7 jam; katalog toko RR Computer Jogja: i5 gen 8 8/256 Rp2,70jt grade B)",
     trap: "Unit i5-7300U gen 7 (2 core) dijual Rp3,10–3,30jt seharga gen 8 — cek CPU persis. RJ-45 via dongle di sebagian varian, cek unit.",
-    scores: { kuliah: 8.5, multitasking: 7, portabilitas: 6.5 },
+    scores: { kuliah: 8.5, multitasking: 7, gpu: 5, portabilitas: 6.5 },
     specs: { "CPU": "Intel Core i5-8250U/8350U gen 8 (4 core/8 thread)",
+             "GPU": "Intel UHD Graphics 620 (terintegrasi — gaming/editing ringan saja)",
              "RAM": "2 slot SO-DIMM, maks 32 GB — bisa upgrade",
              "Storage": "SSD M.2 NVMe 512 GB (unit patokan)",
              "Layar": "14\" Full HD IPS",
@@ -1955,12 +2038,13 @@ var LAPTOP_MODELS = [
     plus: ["Masuk budget, RAM/SSD upgradeable", "Bodi magnesium premium", "SSD 512 GB di unit patokan, baterai diklaim 7 jam"],
     minus: ["CPU gen 8 — cukup, bukan kencang", "Baterai internal, cek health-nya"],
     cocok: "Upgrade-able + bodi premium untuk UT jangka panjang." },
-  { id: "thinkpad-x395", name: "Lenovo ThinkPad X395 Ryzen 5 Pro (bekas)", budget: "Budget ±Rp3,5 jt (bekas)",
+  { id: "thinkpad-x395", name: "Lenovo ThinkPad X395 Ryzen 5 Pro (bekas)", budget: "Budget maks Rp4,5 jt (bekas)",
     priceShort: "Rp3,00–3,50jt ⚠️",
     price: "Rp3,00–3,50jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (⚠️ listing Rp3,00jt jauh di bawah pasar Jogja lain Rp3,996–3,999jt — waspada harga umpan, wajib cek unit langsung; listing lain Rp3,50jt Gunungkidul)",
     trap: "Harga jauh di bawah pasar = waspada. Varian Ryzen 3 Pro & layar HD adalah jebakan — pastikan Ryzen 5 Pro 3500U + layar FHD IPS.",
-    scores: { kuliah: 7.5, multitasking: 7.5, portabilitas: 8.5 },
+    scores: { kuliah: 7.5, multitasking: 7.5, gpu: 7.5, portabilitas: 8.5 },
     specs: { "CPU": "AMD Ryzen 5 Pro 3500U (4 core/8 thread) + Radeon Vega 8",
+             "GPU": "AMD Radeon Vega 8 (terintegrasi Ryzen — gaming ringan lebih kuat dari Intel UHD)",
              "RAM": "8/16 GB soldered — TIDAK bisa upgrade, utamakan 16 GB bila ada",
              "Storage": "SSD M.2 2280 256 GB (unit patokan)",
              "Layar": "13,3\" HD/FHD IPS — pilih FHD (unit patokan FHD IPS + fingerprint)",
@@ -1969,12 +2053,13 @@ var LAPTOP_MODELS = [
     plus: ["Paling portabel, bodi bisnis kokoh", "Ryzen 5 Pro + Vega 8 setara Swift 3 3500U", "Masuk budget di listing Jogja"],
     minus: ["RAM soldered — 8 GB tidak bisa ditambah", "Layar 13,3\" lebih kecil", "Listing termurah jauh di bawah pasar — waspada"],
     cocok: "Mobilitas + grafis terintegrasi bagus, asal unit & harganya terbukti nyata saat COD." },
-  { id: "thinkpad-x280", name: "Lenovo ThinkPad X280 (bekas)", budget: "Budget ±Rp3,5 jt (bekas)",
+  { id: "thinkpad-x280", name: "Lenovo ThinkPad X280 (bekas)", budget: "Budget maks Rp4,5 jt (bekas)",
     priceShort: "±Rp3,40jt",
     price: "±Rp3,40jt · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (Sleman, i5 gen 8 8/256, garansi toko 2 minggu)",
     trap: "Unit murah Rp2,10–2,20jt umumnya RAM 4 GB/SSD 128 GB — pastikan 8/256. RAM soldered & layar kecil 12,5\".",
-    scores: { kuliah: 7.5, multitasking: 7, portabilitas: 9.5 },
+    scores: { kuliah: 7.5, multitasking: 7, gpu: 5, portabilitas: 9.5 },
     specs: { "CPU": "Intel Core i5 gen 8 (4 core) — verifikasi tipe persis unit",
+             "GPU": "Intel UHD Graphics 620 (terintegrasi — gaming/editing ringan saja)",
              "RAM": "8 GB soldered — TIDAK bisa upgrade (unit patokan)",
              "Storage": "SSD 256 GB (unit patokan)",
              "Layar": "12,5\" — resolusi tidak dirinci di laporan, cek FHD/HD di unit",
@@ -1983,12 +2068,13 @@ var LAPTOP_MODELS = [
     plus: ["Sangat ringan & ringkas, garansi toko 2 minggu di listing patokan", "Masuk budget, listing segar di Sleman"],
     minus: ["RAM soldered, layar 12,5\" kecil buat multitasking", "Resolusi layar & port wajib diverifikasi di unit"],
     cocok: "Dibawa ke mana-mana tiap hari, tugas UT ringan–menengah." },
-  { id: "thinkpad-l490", name: "Lenovo ThinkPad L490 FHD (bekas)", budget: "Budget ±Rp3,5 jt (bekas, mepet)",
+  { id: "thinkpad-l490", name: "Lenovo ThinkPad L490 FHD (bekas)", budget: "Budget maks Rp4,5 jt (bekas)",
     priceShort: "±Rp3,80jt mepet",
     price: "±Rp3,80jt mepet · FB Marketplace Jogja/DIY · dicek 23 Des 2026 (Yogyakarta, i5-8265U 8/256 layar 14\" FHD, garansi 1 bulan, baterai 2–3 jam; listing lain Rp3,90–3,95jt sebagian layar HD)",
     trap: "Banyak unit layar HD 1366×768 — ambil yang FHD eksplisit seperti listing patokan. Baterai 2–3 jam: hitung biaya ganti baterai.",
-    scores: { kuliah: 8.5, multitasking: 7, portabilitas: 5 },
+    scores: { kuliah: 8.5, multitasking: 7, gpu: 5, portabilitas: 5 },
     specs: { "CPU": "Intel Core i5-8265U gen 8 (4 core/8 thread)",
+             "GPU": "Intel UHD Graphics 620 (terintegrasi — gaming/editing ringan saja)",
              "RAM": "2 slot DDR4 — bisa upgrade",
              "Storage": "SSD NVMe 256 GB (unit patokan)",
              "Layar": "14\" Full HD (unit patokan; banyak varian HD — wajib cek)",
@@ -1996,7 +2082,72 @@ var LAPTOP_MODELS = [
              "Port": "USB-C, HDMI, RJ-45 LAN" },
     plus: ["Layar 14\" FHD eksplisit + garansi 1 bulan di listing patokan", "RAM 2 slot, port lengkap"],
     minus: ["Harga mepet di atas budget (Rp3,80jt)", "Baterai unit patokan hanya 2–3 jam", "Berat ±1,69 kg"],
-    cocok: "Layar 14\" FHD + upgrade-able, bila budget bisa melar sedikit." }
+    cocok: "Layar 14\" FHD + upgrade-able, bila budget bisa melar sedikit." },
+  { id: "thinkpad-x13-gen2-amd", name: "Lenovo ThinkPad X13 Gen 2 AMD (bekas)", budget: "Budget maks Rp4,5 jt (bekas)",
+    priceShort: "Rp4,10–4,25jt · Ryzen+Vega",
+    badge: "🎮 AMD Ryzen 5 PRO 5650U + Vega 7",
+    price: "Rp4,10–4,25jt · FB Marketplace Jogja/DIY · dicek 24 Des 2026 (6 listing 2 toko repost, median Rp4,25jt, terbaru Sleman/Yogyakarta 23 Des)",
+    trap: "RAM 8GB soldered — tidak bisa upgrade, ini kelemahan utamanya. Varian baterai 41 vs 54,7Wh tidak disebut listing, cek health & kapasitas. Bedakan versi AMD vs Intel.",
+    scores: { kuliah: 9, multitasking: 9, gpu: 8, portabilitas: 9 },
+    specs: { "CPU": "AMD Ryzen 5 PRO 5650U (6 core/12 thread) — terkencang di daftar laptop",
+             "GPU": "AMD Radeon Vega 7 (terintegrasi Ryzen — gaming ringan/editing jauh di atas Intel UHD lama)",
+             "RAM": "8 GB soldered — TIDAK bisa upgrade (kelemahan utama)",
+             "Storage": "SSD NVMe 256 GB",
+             "Layar": "13,3\" WUXGA 1920×1200 IPS (lebih tinggi dari FHD)",
+             "Bobot": "±1,3 kg kelasnya — ringkas",
+             "Port": "USB-C, HDMI, USB-A (cek unit)" },
+    plus: ["CPU 6 core + Vega 7: performa & GPU terintegrasi terbaik di budget", "Layar WUXGA 16:10 enak buat dokumen/kuliah", "Median Jogja Rp4,25jt, listing segar"],
+    minus: ["RAM 8GB soldered mentok — multitasking berat terbatas", "Baterai varian kecil 41Wh ada, wajib cek"],
+    cocok: "Performa maksimal buat kuliah + gaming ringan/editing, rela RAM mentok 8GB." },
+  { id: "thinkpad-l14-gen1-amd", name: "Lenovo ThinkPad L14 Gen 1 AMD (bekas)", budget: "Budget maks Rp4,5 jt (bekas)",
+    priceShort: "±Rp3,70jt · Ryzen+Vega",
+    badge: "🎮 AMD Ryzen 3 PRO 4450U + Vega 5 · RAM upgrade",
+    price: "±Rp3,70jt · FB Marketplace Jogja/DIY · dicek 24 Des 2026 (6 listing 1 toko Edshopku Mlati repost, semua Rp3,70jt; sisa budget ±800rb bisa buat tambah RAM 8GB jadi 16GB dual-channel)",
+    trap: "Ada varian layar HD TN — wajib verifikasi FHD IPS 1920×1080 di unit. Pastikan Ryzen 3 PRO 4450U (bukan 3150U dual-core).",
+    scores: { kuliah: 8.5, multitasking: 8, gpu: 6.5, portabilitas: 5.5 },
+    specs: { "CPU": "AMD Ryzen 3 PRO 4450U (4 core/8 thread)",
+             "GPU": "AMD Radeon Vega 5 (terintegrasi Ryzen — gaming ringan ok, naik dengan RAM dual-channel)",
+             "RAM": "8 GB, 2 slot maks 64 GB — bisa upgrade ke 16GB dual-channel",
+             "Storage": "SSD NVMe 256 GB",
+             "Layar": "14\" Full HD IPS (klaim listing; ada varian HD TN — wajib cek)",
+             "Bobot": "±1,6 kg kelasnya",
+             "Port": "USB-C, HDMI, RJ-45 LAN, USB-A" },
+    plus: ["Value terbaik: Rp3,70jt + sisa budget buat RAM 16GB dual-channel", "RAM 2 slot maks 64GB, port lengkap termasuk LAN", "Vega 5 + dual-channel enak buat gaming ringan"],
+    minus: ["Ryzen 3, bukan Ryzen 5 — CPU di bawah X13", "Layar wajib diverifikasi FHD IPS, bodi lebih berat"],
+    cocok: "Upgrade-able & hemat: kuliah UT awet, RAM/GPU bisa digenjot murah." },
+  { id: "hp-elitebook-745-g6", name: "HP EliteBook 745 G6 Ryzen (bekas)", budget: "Budget maks Rp4,5 jt (bekas, listing tunggal)",
+    priceShort: "±Rp4,20jt ⚠️ tunggal · Vega 8",
+    badge: "🎮 AMD Ryzen 5 PRO 3500U + Vega 8",
+    price: "±Rp4,20jt ⚠️ listing tunggal · FB Marketplace Jogja/DIY · dicek 24 Des 2026 (1 listing Sleman 20 Nov — risiko sudah laku, konfirmasi dulu)",
+    trap: "Listing tunggal sudah sebulan — konfirmasi ketersediaan, jangan transfer duluan. Penjual menulis RAM onboard, datasheet HP bilang 2 SODIMM — cek fisik slot RAM.",
+    scores: { kuliah: 8.5, multitasking: 8, gpu: 7.5, portabilitas: 6.5 },
+    specs: { "CPU": "AMD Ryzen 5 PRO 3500U (4 core/8 thread)",
+             "GPU": "AMD Radeon Vega 8 (terintegrasi Ryzen — gaming ringan kuat di kelasnya)",
+             "RAM": "8 GB, 2 slot maks 32 GB (cek fisik — penjual menulis onboard)",
+             "Storage": "SSD NVMe 256 GB",
+             "Layar": "14\" Full HD IPS",
+             "Bobot": "±1,5 kg kelasnya",
+             "Port": "USB-C, HDMI, RJ-45, USB-A" },
+    plus: ["Vega 8 + RAM upgradeable + bodi EliteBook premium", "Layar 14\" FHD IPS, port lengkap"],
+    minus: ["⚠️ Listing tunggal 20 Nov, risiko laku", "CPU Ryzen gen lama, kalah kencang dari X13 5650U"],
+    cocok: "Seimbang GPU + upgrade RAM, asal unit tunggalnya masih ada." },
+  { id: "acer-aspire5-a514-52g-mx250", name: "Acer Aspire 5 A514-52G MX250 (bekas)", budget: "Budget maks Rp4,5 jt (bekas, mepet)",
+    priceShort: "Rp4,35–4,65jt · MX250 🎮",
+    badge: "🎮 GPU diskrit NVIDIA GeForce MX250 2GB",
+    price: "Rp4,35–4,65jt · FB Marketplace Jogja/DIY · dicek 24 Des 2026 (3 harga unik, median Rp4,50jt — ambil hanya unit Rp4,35jt Sleman 15 Des dan hanya bila MX250 terbukti varian 25W)",
+    trap: "⚠️ MX250 ada varian 25W (1D13, bagus) vs 10W (1D52, lemah) — wajib cek GPU-Z saat COD, tolak yang 10W. Bedakan A514-52G (MX250) vs A514-52 tanpa GPU diskrit.",
+    scores: { kuliah: 8.5, multitasking: 8, gpu: 8.5, portabilitas: 6 },
+    specs: { "CPU": "Intel Core i5-10210U gen 10 (4 core/8 thread)",
+             "GPU": "NVIDIA GeForce MX250 2GB diskrit ⚠️ cek watt di GPU-Z (1D13=25W / 1D52=10W lemah)",
+             "RAM": "8 GB (4GB soldered + 1 slot, maks 12 GB)",
+             "Storage": "SSD NVMe 256 GB",
+             "Layar": "14\" Full HD IPS",
+             "Bobot": "±1,5 kg kelasnya",
+             "Port": "USB-C, HDMI, RJ-45, USB-A" },
+    plus: ["Satu-satunya GPU diskrit MX250 yang lolos budget Jogja", "i5 gen 10 + layar FHD IPS, editing/gaming ringan terbantu CUDA"],
+    minus: ["Harga mepet plafon, unit 4,35jt saja yang masuk", "RAM maks 12GB, MX250 10W wajib ditolak"],
+    cocok: "GPU diskrit buat editing/gaming ringan, asal terbukti MX250 25W." }
+
 ];
 function gadgetModel(list, id) {
   return list.filter(function (m) { return m.id === id; })[0] || null;
@@ -2053,7 +2204,7 @@ function gadgetCompareHTML(a, b, kindLabel) {
       ? '<p class="note mb">Kamu memilih model yang sama untuk A dan B — ganti salah satu biar perbandingannya terasa.</p>' : "") +
     '<div class="tablewrap"><table class="spec-table compare"><tr><th>Aspek</th><th>' +
     esc(a.name) + "</th><th>" + esc(b.name) + "</th></tr>" + rows + "</table></div>" +
-    '<p class="hint mt" style="margin-bottom:0">Harga = kisaran listing FB Marketplace Jogja/DIY hasil riset 23 Des 2026. Harga listing berubah-ubah — cek ulang &amp; COD langsung di Jogja sebelum deal.</p>';
+    '<p class="hint mt" style="margin-bottom:0">Harga = kisaran listing FB Marketplace Jogja/DIY hasil riset 23–24 Des 2026. Harga listing berubah-ubah — cek ulang &amp; COD langsung di Jogja sebelum deal.</p>';
 }
 
 /* Kesimpulan DINAMIS dari skor atribut terstruktur tiap model.
@@ -2067,9 +2218,10 @@ var CONCLUSION_ASPECTS = {
     { key: "microsd", label: "💾 microSD", weight: 0.10, spec: "microSD" }
   ],
   laptop: [
-    { key: "kuliah", label: "🎓 Kuliah UT", weight: 0.40, spec: "RAM" },
-    { key: "multitasking", label: "🧠 Multitasking", weight: 0.35, spec: "CPU" },
-    { key: "portabilitas", label: "🎒 Portabilitas", weight: 0.25, spec: "Bobot" }
+    { key: "kuliah", label: "🎓 Kuliah UT", weight: 0.30, spec: "RAM" },
+    { key: "multitasking", label: "🧠 Multitasking", weight: 0.25, spec: "CPU" },
+    { key: "gpu", label: "🎮 GPU gaming/editing", weight: 0.25, spec: "GPU" },
+    { key: "portabilitas", label: "🎒 Portabilitas", weight: 0.20, spec: "Bobot" }
   ]
 };
 function weightedScore(model, aspects) {
@@ -2096,7 +2248,7 @@ function gadgetConclusionHTML(a, b, kind) {
   var loser = winner === a ? b : a;
   var needLabel = kind === "hp"
     ? "gaming, baterai, kamera, cas cepat & microSD-mu"
-    : "kuliah UT, multitasking & portabilitasmu";
+    : "kuliah UT, multitasking, GPU & portabilitasmu";
   var lines = aspects.map(function (asp) {
     var va = Number(a.scores[asp.key]) || 0, vb = Number(b.scores[asp.key]) || 0;
     var verdict;
@@ -2121,7 +2273,7 @@ function gadgetConclusionHTML(a, b, kind) {
     '<div class="score-line"><span>Skor akhir ' + esc(b.name) + "</span><b>" + fmtScore(scoreB) + "/10</b></div>" +
     '<div class="score-line"><span>💰 ' + esc(a.name) + "</span><b>" + esc(a.priceShort) + "</b></div>" +
     '<div class="score-line"><span>💰 ' + esc(b.name) + "</span><b>" + esc(b.priceShort) + "</b></div>" +
-    '<p class="hint mt" style="margin-bottom:0">Harga second Jogja dicek 23 Des 2026 (FB Marketplace DIY) — listing berubah-ubah, cek ulang saat COD. Skor dari atribut spek terstruktur (bobot ' +
+    '<p class="hint mt" style="margin-bottom:0">Harga second Jogja dicek 23–24 Des 2026 (FB Marketplace DIY) — listing berubah-ubah, cek ulang saat COD. Skor dari atribut spek terstruktur (bobot ' +
     aspects.map(function (x) { return x.label.replace(/^\S+ /, "") + " " + Math.round(x.weight * 100) + "%"; }).join(" · ") +
     "). Kondisi unit bekas tetap penentu akhir — pakai Checklist COD di bawah.</p>";
 }
@@ -2396,7 +2548,7 @@ function applyServerState(serverState) {
   delete s.bahan;
   if (!s.roadmap || typeof s.roadmap !== "object" || Array.isArray(s.roadmap)) s.roadmap = {};
   sanitizeRoadmapAmounts(s);
-  if (applyHpBudgetV14(s)) syncPending = true; /* persist migrasi budget HP ke D1 */
+  if (applyHpBudgetV14(s) || applyLaptopBudgetV16(s)) syncPending = true; /* persist migrasi budget ke D1 */
   s.geminiKey = localKey; /* key tetap lokal perangkat ini */
   state = s;
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
@@ -2475,7 +2627,7 @@ function initData() {
       if (!data.gadgetPick) data.gadgetPick = defaultState().gadgetPick;
       if (!data.roadmap || typeof data.roadmap !== "object" || Array.isArray(data.roadmap)) data.roadmap = {};
       sanitizeRoadmapAmounts(data);
-      applyHpBudgetV14(data);
+      applyHpBudgetV14(data); applyLaptopBudgetV16(data);
       state = data; ensureToday(); save(); renderAll(); /* save() = sinkron ke database */
       toast("Import berhasil ⬆️", "Data dari file cadangan sudah dimuat.", "🗄️");
     }).catch(function () {
