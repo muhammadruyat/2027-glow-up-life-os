@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v20: target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v21: motor manual khusus kerja, Maxim tetap Scoopy karbu 2011; v20 target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -996,8 +996,8 @@ var ROADMAP = [
       "Surplus {±surplusJan/bln} — turunan pemasukan XL rencana − pengeluaran plan, tidak diedit langsung",
       "Target HP {±targetHP} tercapai (estimasi) — cek unit & COD di Jogja",
       "Milestone kontrak 1/3: achieve target insentif Jan 2027 — modal peluang perpanjangan kontrak setelah 21 Mar 2027",
-      "Gaji XLS cair: insentif kegiatan prorata Des tgl 5 Jan → bikin SIM C {simC} + daftar Maxim (top-up Taxsee {topupMaxim}) bulan ini",
-      "Setelah HP: target berikutnya Motor Second manual kopling {±targetMotor} (bulan tercapai mengikuti ETA hitungan, bukan tanggal kunci)"
+      "Gaji XLS cair: insentif kegiatan prorata Des tgl 5 Jan → bikin SIM C {simC} + daftar Maxim (top-up Taxsee {topupMaxim}, tetap pakai Scoopy karbu 2011) bulan ini",
+      "Setelah HP: target berikutnya Motor Second manual kopling {±targetMotor} khusus kerja/komuter — Maxim tetap Scoopy karbu 2011 (bulan tercapai mengikuti ETA hitungan, bukan tanggal kunci)"
     ],
     diet: [
       "Bodyweight di kost 3×/minggu (push-up, squat, plank, dll)",
@@ -1022,11 +1022,11 @@ var ROADMAP = [
       "Skincare tahap 1 tidak bolong, terutama sunscreen",
       "Achieve target insentif bulan ini (1 dari 3 bulan penentu peluang perpanjang)",
       "Bikin SIM C setelah insentif prorata cair tgl 5 (anggaran {simC}, catat manual di Keuangan)",
-      "Daftar Maxim + top-up Taxsee {topupMaxim} (catat manual di Keuangan)"
+      "Daftar Maxim + top-up Taxsee {topupMaxim} — Maxim tetap Scoopy karbu 2011, motor manual khusus kerja (catat manual di Keuangan)"
     ] },
   { id: "2027-02", months: ["2027-02"], month: "Feb 2027", title: "Maxim Jalan + Nabung Motor", icon: "🏍️",
     finance: [
-      "Maxim Date jalan (daftar Januari): tambahan {±maxim/bln} (mengedit Maxim ikut mengubah baris Maxim di Keuangan)",
+      "Maxim Date jalan pakai Scoopy karbu 2011 (daftar Januari): tambahan {±maxim/bln} (mengedit Maxim ikut mengubah baris Maxim di Keuangan)",
       "Surplus turunan {±surplusFeb/bln} (= pemasukan XL rencana + Maxim − pengeluaran plan dasar) — alokasi beralih nabung motor second {±targetMotor}",
       "Sunscreen makin wajib: kerja + ngojek = matahari terus",
       "Milestone kontrak 2/3: achieve target insentif Feb 2027 — jaga tren demi peluang perpanjangan"
@@ -2923,7 +2923,7 @@ var MOTOR_MODELS = [
              "Fitur": "Deltabox, monoshock, cakram depan-belakang, speedo digital" },
     plus: ["Paling irit + injeksi + sparepart Yamaha melimpah di Jogja", "Listing pajak hidup nyata di bawah Rp8jt, pilihan unit banyak"],
     minus: ["Umur 11-13 tahun: cek radiator, kopling, deltabox karat", "Posisi riding sporty, jok keras buat jarak jauh"],
-    cocok: "Pilihan utama: manual kopling irit buat kerja + Maxim harian." },
+    cocok: "Pilihan utama: manual kopling irit buat komuter kerja harian (Maxim tetap Scoopy karbu 2011)." },
   { id: "yamaha-vixion-old", name: "Yamaha Vixion Old 2009–2012 (bekas)", budget: "Budget maks Rp8 jt (bekas)",
     priceShort: "Rp3,50–7,50jt · median Rp6,00jt",
     price: "Rp3,50–7,50jt, median Rp6,00jt (n=5 DIY surat lengkap) · FB Marketplace Jogja/DIY · dicek 28 Des 2026 (2010 pajak on Rp7,50jt Bantul, 2012 pajak mati 2026 Rp7,00jt, 2012 pajak telat Rp6,00jt, 2009 mati pajak 2025 Rp5,00jt Sleman, 2009 Rp3,50jt Yogyakarta)",
@@ -3001,11 +3001,11 @@ var MOTOR_MODELS = [
              "Fitur": "Naked tegak, deltabox, monoshock, cakram depan-belakang" },
     plus: ["Naked tegak nyaman buat Maxim + boncengan, irit injeksi", "Lebih muda dari NVL bila budget naik"],
     minus: ["Umumnya di atas Rp8jt di Jogja saat dicek", "Unit plafon pajak mati"],
-    cocok: "Vixion naked paling nyaman — asal dapat unit pajak mati yang totalnya tetap masuk, atau budget naik." },
+    cocok: "Vixion naked tegak paling nyaman buat komuter — asal dapat unit pajak mati yang totalnya tetap masuk, atau budget naik." },
   { id: "yamaha-r15-v2", name: "Yamaha R15 V2 2014–2015 (bekas) ⚠️ umumnya di atas budget", budget: "Umumnya di atas Rp8 jt di Jogja",
     priceShort: "Rp7,90–10,50jt · median ±Rp9,75jt",
     price: "Rp7,90–10,50jt, median ±Rp9,75jt (n=4 DIY) · FB Marketplace Jogja/DIY · dicek 28 Des 2026 (2014 Rp7,90jt Sleman kondisi sesuai foto, pajak hidup surat lengkap Rp9,50jt Yogyakarta, 2015 AB Kota Rp10,00jt Bantul, 2014 surat lengkap pajak off 1x Rp10,50jt Sleman)",
-    trap: "Unit Rp7,90jt satu-satunya di budget — verifikasi surat/pajak/kondisi fairing & mesin total. Fairing sport: posisi nunduk, jok boncengan sempit/tinggi — kurang nyaman buat Maxim bonceng penumpang harian dibanding Vixion naked.",
+    trap: "Unit Rp7,90jt satu-satunya di budget — verifikasi surat/pajak/kondisi fairing & mesin total. Fairing sport: posisi nunduk, jok boncengan sempit/tinggi — posisi nunduk untuk komuter solo — boncengan bukan penentu karena motor ini khusus kerja, Maxim tetap Scoopy karbu 2011.",
     scores: { irit: 8.5, performa: 8.5, perawatan: 8, harga: 5 },
     specs: { "Mesin": "150cc SOHC injeksi, manual kopling 6-speed, radiator",
              "Konsumsi BBM (estimasi)": "±40–45 km/L pemakaian wajar (estimasi)",
@@ -3014,7 +3014,7 @@ var MOTOR_MODELS = [
              "Fitur": "Sport fairing nunduk, deltabox, monoshock, cakram depan-belakang" },
     plus: ["Tampang sport fairing, 6-speed, irit injeksi Yamaha", "Satu listing menyentuh budget"],
     minus: ["Umumnya di atas Rp8jt; nunduk + boncengan tidak nyaman buat Maxim", "Fairing pecah mahal, umur 11-12 tahun"],
-    cocok: "Gaya sport fairing nomor satu, Maxim boncengan bukan prioritas." },
+    cocok: "Gaya sport fairing buat komuter solo kerja; Maxim tetap Scoopy 2011." },
   { id: "yamaha-r15-v3", name: "Yamaha R15 V3 2017–2020 (bekas) ⚠️ di atas budget", budget: "Di atas Rp8 jt di Jogja",
     priceShort: "Rp8,70–19,50jt · di atas budget",
     price: "Rp8,70–19,50jt DIY · FB Marketplace Jogja/DIY · dicek 28 Des 2026 (2018 Movistar SS lengkap pajak aktif Rp8,70jt Yogyakarta — terdekat ke budget, 2018 AB Bantul Rp15,50jt, 2020 tangan pertama Rp18,50jt Sleman, cash dealer Rp19,50jt) — TIDAK masuk Rp8jt saat dicek",
@@ -3026,7 +3026,7 @@ var MOTOR_MODELS = [
              "Surat/pajak (listing)": "SS lengkap pajak aktif di listing terdekat Rp8,70jt",
              "Fitur": "Sport fairing nunduk, USD, LED, speedo digital, VVA" },
     plus: ["Performa 155 VVA terkencang di daftar, fitur modern", "Irit untuk kelas sport"],
-    minus: ["Di atas budget Jogja; nunduk ekstrem + boncengan sempit", "Fairing/USB parts mahal bila jatuh"],
+    minus: ["Di atas budget Jogja; nunduk ekstrem untuk komuter solo", "Fairing/USB parts mahal bila jatuh"],
     cocok: "Sport fairing modern — hanya bila budget naik di atas Rp8,70jt+balik nama." },
   { id: "honda-cbr150r-k45g", name: "Honda CBR150R K45G 2016–2019 (bekas) ⚠️ di atas budget", budget: "Di atas Rp8 jt di Jogja",
     priceShort: "Rp13,00–15,50jt · jauh di atas budget",
@@ -3039,12 +3039,12 @@ var MOTOR_MODELS = [
              "Surat/pajak (listing)": "STNK+BPKB komplit, pajak hidup di listing patokan",
              "Fitur": "Sport fairing nunduk, LED, speedo digital, monoshock Pro-Link" },
     plus: ["DOHC Honda bandel, sparepart melimpah", "Tampang sport fairing gagah"],
-    minus: ["Jauh di atas Rp8jt di Jogja; nunduk + boncengan kurang nyaman", "Fairing mahal bila pecah"],
+    minus: ["Jauh di atas Rp8jt di Jogja; nunduk untuk komuter solo", "Fairing mahal bila pecah"],
     cocok: "Hanya bila budget naik jauh — bukan kandidat Rp8jt saat ini." },
   { id: "suzuki-gsx-r150", name: "Suzuki GSX-R150 2017–2018 (bekas) ⚠️ di atas budget", budget: "Di atas Rp8 jt di Jogja",
     priceShort: "Rp12,00–16,00jt · jauh di atas budget",
     price: "Rp12,00–16,00jt DIY surat lengkap · FB Marketplace Jogja/DIY · dicek 28 Des 2026 (2017 pajak off 2x Rp12,00jt Yogyakarta, 2017 keyless plat G Rp14,00jt, 2017 pajak off 2 tahun Rp15,50jt, 2018 pajak on plat AB Rp16,00jt) — TIDAK masuk Rp8jt",
-    trap: "GSX-R150 jauh di atas budget Jogja. Posisi paling nunduk + jok boncengan paling sempit di daftar — paling tidak cocok Maxim bonceng penumpang. Sparepart Suzuki lebih jarang dari Yamaha/Honda.",
+    trap: "GSX-R150 jauh di atas budget Jogja. Posisi paling nunduk + jok boncengan paling sempit di daftar — paling nunduk untuk komuter solo. Sparepart Suzuki lebih jarang dari Yamaha/Honda.",
     scores: { irit: 8, performa: 9.5, perawatan: 7, harga: 2.5 },
     specs: { "Mesin": "150cc DOHC injeksi, manual kopling 6-speed, radiator",
              "Konsumsi BBM (estimasi)": "±38–43 km/L pemakaian wajar (estimasi)",
@@ -3052,8 +3052,8 @@ var MOTOR_MODELS = [
              "Surat/pajak (listing)": "STNK+BPKB lengkap; beberapa pajak off 2x",
              "Fitur": "Sport fairing nunduk, keyless, LED, speedo digital" },
     plus: ["Mesin DOHC terkencang di kelasnya, keyless", "Ringan untuk sport fairing"],
-    minus: ["Jauh di atas Rp8jt; nunduk ekstrem + boncengan sempit", "Sparepart Suzuki lebih jarang"],
-    cocok: "Performa sport murni — bukan kandidat budget/Maxim saat ini." }
+    minus: ["Jauh di atas Rp8jt; nunduk ekstrem untuk komuter solo", "Sparepart Suzuki lebih jarang"],
+    cocok: "Performa sport murni — bukan kandidat budget saat ini." }
 ];
 
 var CONCLUSION_ASPECTS = {

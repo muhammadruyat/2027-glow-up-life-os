@@ -44,7 +44,7 @@ config production + preview Pages project. Tidak ada secret di repo.
 | `index.html` + `style.css` + `app.js` | Aplikasi SPA (Chart.js via CDN opsional, ada fallback canvas) |
 | `manifest.webmanifest` | Manifest PWA |
 | `icon.svg` | Ikon aplikasi (SVG teks) |
-| `sw.js` | Service worker: cache shell v20, network-first, `/api/*` tidak pernah di-cache |
+| `sw.js` | Service worker: cache shell v21, network-first, `/api/*` tidak pernah di-cache |
 | `_worker.js` | Pages Functions tanpa login: `/api/health`, `GET/PUT /api/state` (satu state bersama di D1) |
 | `wrangler.jsonc` | Konfigurasi Pages + binding D1 `DB` |
 | `migrations/0001_init.sql` | Skema D1 lama (akun, tidak lagi dipakai sejak v9) |
@@ -106,8 +106,8 @@ config production + preview Pages project. Tidak ada secret di repo.
   NVL median ±Rp7,68jt kandidat utama; NVA/R15 V2 umumnya di atas budget,
   R15 V3/CBR K45G/GSX-R150 di atas budget — ditandai ⚠️ apa adanya) +
   checklist COD motor (surat/pajak/noka-nosin/kopling/test ride/balik
-  nama estimasi). Sport fairing nunduk + boncengan sempit vs Vixion naked
-  tegak untuk Maxim dicatat jujur. Migrasi sekali jalan `motorPlanV20`.
+  nama estimasi). Motor khusus kerja/komuter solo; Maxim tetap Scoopy karbu 2011, jadi
+  fairing/boncengan bukan penentu utama (v21). Migrasi sekali jalan `motorPlanV20`.
 - **Keuangan** — semua nominal inline-editable, surplus & ETA terhitung
   ulang real-time. Setiap baris pemasukan/pengeluaran punya tombol
   **＋ Catat / − Catat**: satu tap mencatat transaksi sebesar nominal
