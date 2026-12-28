@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v19: pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v20: target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -85,8 +85,7 @@ function defaultState() {
     ],
     targets: [
       { id: "hp", label: "HP second Jogja (kelas Rp3 jt)", icon: "📱", amount: 3000000 },
-      { id: "laptop", label: "Laptop UT second Jogja (maks Rp4,5 jt)", icon: "💻", amount: 4500000 },
-      { id: "ukt", label: "UKT UT (semester pertama)", icon: "🎓", amount: 0 }
+      { id: "motor", label: "Motor Second manual kopling (maks Rp8 jt)", icon: "🏍️", amount: 8000000 }
     ],
     transactions: [],
     day: { date: todayStr(), waterMl: 0, foodLog: [], missions: {}, skin: {} },
@@ -134,7 +133,7 @@ function defaultState() {
     cod: {},
     roadmap: {}, /* centangan checklist Roadmap: { "2026-12:0": true, ... } */
     roadmapAmounts: {}, /* override nominal Roadmap hasil edit pengguna (v11); kosong = plan awal */
-    gadgetPick: { hp: "", hpA: "", hpB: "", laptop: "", laptopA: "", laptopB: "" },
+    gadgetPick: { hp: "", hpA: "", hpB: "", laptop: "", laptopA: "", laptopB: "", motorA: "", motorB: "" },
     currentPhone: "Poco X3 NFC", /* HP pengguna sekarang: baseline upgrade kandidat HP */
     hpBudgetV14: true, /* budget HP maks Rp3jt sudah diterapkan (migrasi sekali jalan) */
     laptopBudgetV16: true, /* budget laptop maks Rp4,5jt sudah diterapkan (migrasi sekali jalan) */
@@ -143,6 +142,7 @@ function defaultState() {
     transportV18: true, /* bensin Rp300rb + opsi Trans Jogja sudah diterapkan (migrasi sekali jalan) */
     salary: { kegiatan: 2550000, penjualan: 565519, penjualanAktif: true, kegiatanRowId: "salary-kegiatan", penjualanRowId: "salary-penjualan" },
     salaryV19: true, /* pemasukan acuan kontrak XL sudah diterapkan (migrasi sekali jalan) */
+    motorPlanV20: true, /* target motor Rp8jt ganti laptop+UKT ditunda (migrasi sekali jalan) */
     reminders: { pagi: true, siang: true, malam: true, eksfo: true },
     lastFired: {},
     geminiKey: ""
@@ -200,6 +200,13 @@ var COD_ITEMS = [
   "Laptop GPU: cek GPU persis di Device Manager/GPU-Z (MX250: 1D13=25W bagus, 1D52=10W lemah; Ryzen Vega sesuai spek kandidat), tes game/editing ringan 10 menit cek suhu & throttling",
   "Harga listing berubah-ubah — cek ulang harga & kondisi unit saat COD, jangan jadikan harga lama patokan mati",
   "COD di tempat ramai/terang, jangan transfer duluan ke orang tak dikenal",
+  "MOTOR: STNK + BPKB asli atas nama jelas, pajak hidup/mati berapa tahun (hitung denda), plat AB/DIY lebih gampang balik nama",
+  "MOTOR: nomor rangka & nomor mesin cocok persis dengan STNK/BPKB (gosok/cek fisik), bukan motor kreditan/BPKB sekolah",
+  "MOTOR: kopling manual — tuas ringan, tidak selip saat gas besar di gigi tinggi, perpindahan gigi halus, tidak bunyi kasar",
+  "MOTOR: rantai + gir tidak aus/melar, ban tebal & tahun produksi wajar, rem cakram/tromol pakem, shock tidak bocor",
+  "MOTOR: kelistrikan — starter elektrik, lampu, sein, klakson, indikator, aki; mesin kering tidak rembes, tidak ngebul, suara halus",
+  "MOTOR: test ride 10-15 menit — tarikan, getaran, handling lurus, suhu mesin; cek tangki karat & bensin bau basi",
+  "MOTOR: estimasi balik nama + pajak tertunggak di luar harga unit (labeli estimasi, cek Samsat) — jangan habiskan budget Rp8jt untuk unit saja",
   "Laptop NEC VersaPro VK540C: coba keyboard layout Jepang non-backlit 10 menit, cek CPU persis 5500U vs 5650U di Task Manager, battery report (baterai ±33Wh, klaim 2–3 jam), RAM 8GB soldered tidak bisa upgrade, charger ori + port USB-C charging"
 ];
 
@@ -497,6 +504,36 @@ function applySalaryV19(s) {
   return true;
 }
 
+/* Migrasi v20 (sekali jalan, flag motorPlanV20): rencana berubah —
+   Target 1 HP Rp3jt -> Target 2 Motor Second Rp8jt. Laptop UT +
+   UKT UT DITUNDA: dikeluarkan dari waterfall aktif (katalog laptop
+   tetap disimpan, ditandai ditunda di Roadmap/Gadget), bukan
+   dihapus permanen. Target custom pengguna selain hp/laptop/ukt
+   dipertahankan setelah motor. Edit target motor sesudahnya tidak
+   ditimpa. Saldo/transaksi tidak disentuh. */
+function applyMotorPlanV20(s) {
+  if (!s || typeof s !== "object" || s.motorPlanV20) return false;
+  s.motorPlanV20 = true;
+  if (Array.isArray(s.targets)) {
+    var hp = s.targets.filter(function (t) { return t.id === "hp"; })[0] ||
+      { id: "hp", label: "HP second Jogja (kelas Rp3 jt)", icon: "📱", amount: 3000000 };
+    var motor = s.targets.filter(function (t) { return t.id === "motor"; })[0] ||
+      { id: "motor", label: "Motor Second manual kopling (maks Rp8 jt)", icon: "🏍️", amount: 8000000 };
+    var custom = s.targets.filter(function (t) {
+      return ["hp", "laptop", "ukt", "motor"].indexOf(t.id) < 0;
+    });
+    s.targets = [hp, motor].concat(custom);
+  }
+  if (s.roadmapAmounts && typeof s.roadmapAmounts === "object") {
+    delete s.roadmapAmounts.targetLaptop;
+    delete s.roadmapAmounts.targetUKT;
+  }
+  if (!s.gadgetPick || typeof s.gadgetPick !== "object") s.gadgetPick = {};
+  if (typeof s.gadgetPick.motorA !== "string") s.gadgetPick.motorA = "";
+  if (typeof s.gadgetPick.motorB !== "string") s.gadgetPick.motorB = "";
+  return true;
+}
+
 var LS_KEY = "lifeos2027.v2"; /* kunci baru: data lama tidak dimuat, mulai dari 0 */
 var state = loadState();
 function loadState() {
@@ -504,7 +541,7 @@ function loadState() {
     var raw = localStorage.getItem(LS_KEY);
     if (!raw) return defaultState();
     var s = JSON.parse(raw), d = defaultState();
-    applyCatalogV17(s); applyTransportV18(s); applySalaryV19(s); /* sebelum default diisi, agar state lama terdeteksi */
+    applyCatalogV17(s); applyTransportV18(s); applySalaryV19(s); applyMotorPlanV20(s); /* sebelum default diisi, agar state lama terdeteksi */
     for (var k in d) if (s[k] === undefined) s[k] = d[k];
     /* Migrasi v7: Kebutuhan Bahan kini daftar statis saja — buang state
        bahan lama (harga/edit/sinkron v6) agar tidak error & tidak dipakai. */
@@ -673,7 +710,7 @@ var ROADMAP_PLAN = {
   prorateXL: 759535, sisaIServis: 510000, simC: 250000, timbanganSF400: 35000,
   pengeluaranLain: 1461107, targetHP: 3000000,
   maxim: 500000, topupMaxim: 50000, gym: 150000,
-  skincare1: 0, skincare2: 0, targetLaptop: 4500000, targetUKT: 3200000
+  skincare1: 0, skincare2: 0, targetMotor: 8000000
 };
 var ROADMAP_AMOUNT_LABELS = {
   danaAwal: "Dana awal", prorateXL: "Prorate XL", sisaIServis: "Sisa iServis",
@@ -691,7 +728,7 @@ var ROADMAP_AMOUNT_LABELS = {
   surplusMar: "Surplus Mar 2027 (turunan)", targetHP: "Target HP",
   maxim: "Maxim per bulan", topupMaxim: "Top-up awal Maxim", gym: "Gym per bulan",
   skincare1: "Anggaran skincare tahap 1", skincare2: "Anggaran skincare tahap 2",
-  targetLaptop: "Target laptop UT", targetUKT: "Target daftar + UKT UT"
+  targetMotor: "Target motor second manual kopling"
 };
 function roadmapAmount(key) {
   var sal = sanitizeSalary(state);
@@ -754,7 +791,7 @@ function roadmapFinanceConcept(kind, label) {
   return null;
 }
 function roadmapTargetConcept(id) {
-  return id === "hp" ? "targetHP" : id === "laptop" ? "targetLaptop" : id === "ukt" ? "targetUKT" : null;
+  return id === "hp" ? "targetHP" : id === "motor" ? "targetMotor" : null;
 }
 function syncRoadmapFromFinance(key, value) {
   if (key === "insentifKegiatan" || key === "insentifPenjualan") {
@@ -792,7 +829,7 @@ function syncFinanceFromRoadmap(key, value) {
     row.amount = value;
     return "Baris " + rows[key][1] + " di Keuangan ikut jadi " + rp(value) + ".";
   }
-  var targetIds = { targetHP: "hp", targetLaptop: "laptop", targetUKT: "ukt" };
+  var targetIds = { targetHP: "hp", targetMotor: "motor" };
   if (targetIds[key]) {
     var t = state.targets.filter(function (x) { return x.id === targetIds[key]; })[0];
     if (t) { t.amount = value; return "Target \"" + t.label + "\" di Keuangan ikut jadi " + rp(value) + " — ETA terhitung ulang."; }
@@ -926,7 +963,7 @@ var ROADMAP = [
   { id: "2026-12", months: ["2026-12"], month: "Des 2026", title: "Fondasi", icon: "🌱",
     finance: [
       "Dana awal {±danaAwal} (estimasi prorata Insentif Kegiatan XL {±prorateXL} + sisa iServis {sisaIServis}) — kontrak mulai 22 Des 2026, 26 hari kerja; prorata cair tgl 5 Jan, nominal pastinya tergantung hari kegiatan & kehadiran, jadi ini estimasi editable, bukan janji. Ketuk nominal untuk edit; edit dana awal menyesuaikan prorata",
-      "Keluar: SIM C {simC} + timbangan SF-400 {timbanganSF400}",
+      "Keluar: timbangan SF-400 {timbanganSF400}; SIM C {simC} dibuat Januari begitu insentif kegiatan prorata cair tgl 5 Jan",
       "Saldo mulai {±saldoMulai} — fondasi target HP (dana awal − SIM C − timbangan; ketuk untuk edit, prorate XL menyesuaikan)"
     ],
     diet: [
@@ -940,10 +977,10 @@ var ROADMAP = [
     ],
     milestones: [
       { icon: "🌱", label: "Fondasi dimulai", big: false },
-      { icon: "🪪", label: "SIM C beres", big: false }
+      { icon: "🪪", label: "SIM C Januari (gaji cair)", big: false }
     ],
     checklist: [
-      "Urus SIM C (anggaran {simC})",
+      "Siapkan dokumen SIM C (anggaran {simC}) — urus Januari setelah insentif prorata cair tgl 5",
       "Beli timbangan dapur SF-400 ({timbanganSF400})",
       "Beli skincare tahap 1: Cetaphil 59 ml, Facetology, Azarine, micellar (anggaran {skincare1})",
       "Mulai masak sendiri + timbang & catat makanan",
@@ -951,14 +988,16 @@ var ROADMAP = [
       "Catat berat badan awal (80+ kg) sebagai titik mulai",
       "Isi nominal rencana di tab Keuangan biar ETA hidup terhitung"
     ] },
-  { id: "2027-01", months: ["2027-01"], month: "Jan 2027", title: "HP Tercapai", icon: "📱",
+  { id: "2027-01", months: ["2027-01"], month: "Jan 2027", title: "SIM + Maxim + HP", icon: "📱",
     finance: [
       "Pemasukan XL acuan kontrak {±gajiXL/bln} = Insentif Kegiatan {insentifKegiatan} (cair tgl 5 bln berikutnya) + Insentif Penjualan target {insentifPenjualan} (20% UMK, cair tgl 15, hanya bila target tercapai — matikan di kartu Pemasukan di atas untuk skenario tanpa insentif penjualan). Mengedit komponen ikut mengubah barisnya di Keuangan",
       "Pengeluaran plan dasar {±pengeluaranPlan/bln} — turunan pengeluaran lain {pengeluaranLain} + transport aktif {transportAktif/bln} (sebelum gym)",
       "Transport: bensin {bensin/bln} vs Trans Jogja {tjTarif} PP/hari x {tjHari} = {tjBulanan/bln} — hemat {hematTJ/bln} kalau naik Trans Jogja (pilih mode & edit di kartu Transport di atas)",
       "Surplus {±surplusJan/bln} — turunan pemasukan XL rencana − pengeluaran plan, tidak diedit langsung",
       "Target HP {±targetHP} tercapai (estimasi) — cek unit & COD di Jogja",
-      "Milestone kontrak 1/3: achieve target insentif Jan 2027 — modal peluang perpanjangan kontrak setelah 21 Mar 2027"
+      "Milestone kontrak 1/3: achieve target insentif Jan 2027 — modal peluang perpanjangan kontrak setelah 21 Mar 2027",
+      "Gaji XLS cair: insentif kegiatan prorata Des tgl 5 Jan → bikin SIM C {simC} + daftar Maxim (top-up Taxsee {topupMaxim}) bulan ini",
+      "Setelah HP: target berikutnya Motor Second manual kopling {±targetMotor} (bulan tercapai mengikuti ETA hitungan, bukan tanggal kunci)"
     ],
     diet: [
       "Bodyweight di kost 3×/minggu (push-up, squat, plank, dll)",
@@ -970,7 +1009,9 @@ var ROADMAP = [
     ],
     milestones: [
       { icon: "📱", label: "HP {±targetHP} tercapai", big: true },
-      { icon: "🎯", label: "Achieve target insentif Jan (1/3)", big: false }
+      { icon: "🎯", label: "Achieve target insentif Jan (1/3)", big: false },
+      { icon: "🪪", label: "SIM C beres (anggaran {simC})", big: true },
+      { icon: "🛵", label: "Daftar Maxim (top-up {topupMaxim})", big: false }
     ],
     checklist: [
       "Insentif Kegiatan cair tgl 5 & Insentif Penjualan tgl 15 (bila target tercapai) — catat per komponen pakai tombol Catat di Keuangan pas uangnya masuk",
@@ -979,12 +1020,14 @@ var ROADMAP = [
       "Bodyweight kost 3×/minggu jalan terus",
       "Diet 1.750 kkal / protein 115 g / air 3 L konsisten",
       "Skincare tahap 1 tidak bolong, terutama sunscreen",
-      "Achieve target insentif bulan ini (1 dari 3 bulan penentu peluang perpanjang)"
+      "Achieve target insentif bulan ini (1 dari 3 bulan penentu peluang perpanjang)",
+      "Bikin SIM C setelah insentif prorata cair tgl 5 (anggaran {simC}, catat manual di Keuangan)",
+      "Daftar Maxim + top-up Taxsee {topupMaxim} (catat manual di Keuangan)"
     ] },
-  { id: "2027-02", months: ["2027-02"], month: "Feb 2027", title: "Maxim + Nabung Laptop", icon: "🛵",
+  { id: "2027-02", months: ["2027-02"], month: "Feb 2027", title: "Maxim Jalan + Nabung Motor", icon: "🏍️",
     finance: [
-      "Mulai Maxim Date: tambahan {±maxim/bln} (top-up awal {topupMaxim}; mengedit Maxim ikut mengubah baris Maxim di Keuangan)",
-      "Surplus turunan {±surplusFeb/bln} (= pemasukan XL rencana + Maxim − pengeluaran plan dasar) — alokasi beralih nabung laptop UT",
+      "Maxim Date jalan (daftar Januari): tambahan {±maxim/bln} (mengedit Maxim ikut mengubah baris Maxim di Keuangan)",
+      "Surplus turunan {±surplusFeb/bln} (= pemasukan XL rencana + Maxim − pengeluaran plan dasar) — alokasi beralih nabung motor second {±targetMotor}",
       "Sunscreen makin wajib: kerja + ngojek = matahari terus",
       "Milestone kontrak 2/3: achieve target insentif Feb 2027 — jaga tren demi peluang perpanjangan"
     ],
@@ -1003,17 +1046,17 @@ var ROADMAP = [
       { icon: "🎯", label: "Achieve target insentif Feb (2/3)", big: false }
     ],
     checklist: [
-      "Daftar/aktifkan Maxim Date, top-up awal {topupMaxim}",
+      "Maxim aktif sejak Januari — jaga rating & jam online",
       "Catat pemasukan Maxim di Keuangan tiap cair",
       "Beli Cetaphil 500 ml + Elformula (tahap 2, anggaran {skincare2})",
-      "Nabung laptop jalan — pantau ETA waterfall",
+      "Nabung motor jalan — pantau ETA waterfall HP → motor",
       "Bodyweight 3×/minggu + diet konsisten",
       "Achieve target insentif bulan ini (2 dari 3 bulan penentu peluang perpanjang)"
     ] },
   { id: "2027-03", months: ["2027-03"], month: "Mar 2027", title: "Mulai Gym", icon: "🏋️",
     finance: [
       "Mulai gym {±gym/bln} (mengeditnya ikut mengubah pengeluaran Gym di Keuangan)",
-      "Surplus turunan {±surplusMar/bln} (= pemasukan XL rencana + Maxim − pengeluaran plan dasar − gym), diarahkan ke laptop UT",
+      "Surplus turunan {±surplusMar/bln} (= pemasukan XL rencana + Maxim − pengeluaran plan dasar − gym), diarahkan ke motor second {±targetMotor}",
       "Milestone kontrak 3/3: achieve target insentif Mar 2027 — kontrak berakhir 21 Mar 2027, peluang perpanjangan ditentukan pencapaian target 3 bulan ini"
     ],
     diet: [
@@ -1035,15 +1078,15 @@ var ROADMAP = [
       "Jadwal gym 3×/minggu: upper / lower / full body",
       "Teknik gerakan dasar benar dulu, beban naik bertahap",
       "Timbang badan tiap minggu — tren turun konsisten",
-      "Tabungan laptop tetap jalan di tengah biaya gym",
+      "Tabungan motor tetap jalan di tengah biaya gym",
       "Achieve target insentif bulan ini (3 dari 3) + tanyakan status perpanjangan kontrak sebelum 21 Mar 2027"
     ] },
-  { id: "2027-04", months: ["2027-04"], month: "Apr 2027", title: "Laptop UT + Ultah 20", icon: "💻",
+  { id: "2027-04", months: ["2027-04"], month: "Apr 2027", title: "Nabung Motor + Ultah 20", icon: "🏍️",
     finance: [
-      "Target laptop UT {±targetLaptop} tercapai (estimasi)",
+      "Nabung Motor Second manual kopling {±targetMotor} — bulan tercapai mengikuti ETA waterfall (surplus skenario + Maxim), bukan tanggal kunci",
       "Pemasukan Apr 2027 bergantung perpanjangan kontrak — peluangnya dari pencapaian target insentif Jan–Mar 2027; sesuaikan komponen di kartu Pemasukan begitu status kontrak jelas",
-      "Bandingkan kandidat laptop + Checklist COD, utamakan RAM/SSD sehat",
-      "Setelah laptop: alokasi beralih ke dana daftar + UKT UT"
+      "Bandingkan kandidat motor manual kopling irit di tab Gadget & Motor + Checklist COD motor (surat/pajak/noka-nosin/kopling)",
+      "Laptop UT + UKT UT ditunda dulu (katalog laptop tetap disimpan) — fokus HP → motor"
     ],
     diet: [
       "Gym 3×/minggu lanjut, beban progresif",
@@ -1054,23 +1097,22 @@ var ROADMAP = [
       "Foto progress wajah + badan buat bukti glow-up"
     ],
     milestones: [
-      { icon: "💻", label: "Laptop UT {±targetLaptop} tercapai", big: true },
+      { icon: "🏍️", label: "Motor {±targetMotor} (ETA hitungan)", big: true },
       { icon: "⚖️", label: "Berat 66–72 kg (dari 80+)", big: true },
       { icon: "🎂", label: "Ultah ke-20", big: false }
     ],
     checklist: [
-      "Dana laptop {±targetLaptop} terkumpul (cek ETA hidup di Keuangan)",
-      "Bandingkan kandidat laptop + Checklist COD sebelum deal",
+      "Pantau dana motor {±targetMotor} di ETA waterfall Keuangan",
+      "Bandingkan kandidat motor + Checklist COD motor sebelum deal",
       "Berat menyentuh 66–72 kg — rayakan ultah ke-20 dengan bangga 🎂",
       "Gym + diet + skincare tetap jalan, jangan kendor setelah milestone",
-      "Mulai fokus nabung dana daftar + UKT UT"
+      "Laptop/UT ditunda — jangan ganggu dana motor"
     ] },
-  { id: "2027-05-06", months: ["2027-05", "2027-06"], month: "Mei–Jun 2027", title: "Daftar UT", icon: "🎓",
+  { id: "2027-05-06", months: ["2027-05", "2027-06"], month: "Mei–Jun 2027", title: "Motor Second (ETA) · UT Ditunda", icon: "🏍️",
     finance: [
-      "Dana daftar + UKT semester 1 UT {±targetUKT} tercapai (estimasi Jun)",
+      "Motor Second manual kopling {±targetMotor}: tercapai mengikuti ETA hitungan surplus (dengan insentif penjualan + Maxim lebih cepat; tanpa insentif lebih lama) — cek ETA hidup di Keuangan, jangan kunci tanggal",
       "Pemasukan Mei–Jun 2027 bergantung perpanjangan kontrak (peluang dari achieve target insentif 3 bulan pertama) — sesuaikan nominal komponen di kartu Pemasukan bila kontrak berubah",
-      "Daftar UT + registrasi mata kuliah semester 1",
-      "Siapkan dokumen: ijazah, KTP, KK, pas foto (scan digitalnya)"
+      "Laptop UT + daftar/UKT UT ditunda dulu, bukan dihapus — katalog laptop tetap ada untuk rencana berikutnya"
     ],
     diet: [
       "Gym + diet lanjut menuju berat ideal 60–65 kg",
@@ -1081,15 +1123,14 @@ var ROADMAP = [
       "Sunscreen tetap nomor satu"
     ],
     milestones: [
-      { icon: "🎓", label: "Daftar + UKT UT {±targetUKT} tercapai", big: true },
+      { icon: "🏍️", label: "Motor second {±targetMotor} (ETA)", big: true },
+      { icon: "🎓", label: "Laptop + UT ditunda", big: false },
       { icon: "⚖️", label: "Menuju berat ideal 60–65 kg", big: true }
     ],
     checklist: [
-      "Dana daftar + UKT sem 1 {±targetUKT} terkumpul (estimasi Jun)",
-      "Siapkan & scan dokumen: ijazah, KTP, KK, pas foto",
-      "Daftar UT di situs resmi (ut.ac.id), cek jadwal pendaftaran terbaru",
-      "Registrasi mata kuliah semester 1 + bayar UKT",
-      "Atur jadwal belajar tetap di sela kerja/gym",
+      "Dana motor {±targetMotor} terkumpul sesuai ETA — COD unit surat lengkap pajak hidup, cek noka/nosin & kopling",
+      "Balik nama motor setelah deal (siapkan estimasi biayanya di luar harga unit)",
+      "Laptop/UT ditunda: evaluasi lagi setelah motor beres",
       "Lanjut menuju berat ideal 60–65 kg"
     ] }
 ];
@@ -2858,11 +2899,163 @@ function gadgetCompareHTML(a, b, kindLabel) {
       ? '<p class="note mb">Kamu memilih model yang sama untuk A dan B — ganti salah satu biar perbandingannya terasa.</p>' : "") +
     '<div class="tablewrap"><table class="spec-table compare"><tr><th>Aspek</th><th>' +
     esc(a.name) + "</th><th>" + esc(b.name) + "</th></tr>" + rows + "</table></div>" +
-    '<p class="hint mt" style="margin-bottom:0">Harga = kisaran listing FB Marketplace Jogja/DIY hasil riset 23–24 Des 2026. Harga listing berubah-ubah — cek ulang &amp; COD langsung di Jogja sebelum deal.</p>';
+    '<p class="hint mt" style="margin-bottom:0">Harga = kisaran listing FB Marketplace Jogja/DIY hasil riset 23–24 Des 2026 (motor: 28 Des 2026). Harga listing berubah-ubah — cek ulang &amp; COD langsung di Jogja sebelum deal.</p>';
 }
 
 /* Kesimpulan DINAMIS dari skor atribut terstruktur tiap model.
    Ganti pasangan A/B -> skor, pemenang per aspek, dan alasan berubah. */
+/* ---------- Motor second manual kopling (v20) ----------
+   Harga FB Marketplace DIY dicek 28 Des 2026, filter manual
+   kopling + surat lengkap + maks Rp8jt. Listing STNK-only/zonk/
+   placeholder/scam dikeluarkan. CB150R/Verza/GSX/W175 DIY surat
+   lengkap di atas Rp8jt saat dicek -> tidak masuk katalog.
+   Konsumsi BBM = estimasi pemakaian wajar, bukan janji. */
+var MOTOR_MODELS = [
+  { id: "yamaha-vixion-nvl", name: "Yamaha Vixion NVL 2013–2015 (bekas)", budget: "Budget maks Rp8 jt (bekas)",
+    priceShort: "Rp6,45–7,95jt · median ±Rp7,68jt",
+    price: "Rp6,45–7,95jt, median ±Rp7,68jt (n=4 DIY surat lengkap) · FB Marketplace Jogja/DIY · dicek 28 Des 2026 (2014 pajak on Rp7,50jt Sleman, 2014 pajak baru Rp7,85jt Yogyakarta, 2015 pajak baru Rp7,95jt Sleman, 2014 pajak off 4x Rp6,45jt Yogyakarta)",
+    trap: "Unit termurah pajak off bertahun-tahun — hitung denda + balik nama sebelum deal. Bedakan NVL (2013-2015) vs Vixion old karbu-ish generasi awal vs All New Vixion 2017+ (lebih mahal). Cek deltabox karat, radiator, kipas, dan kopling selip.",
+    scores: { irit: 9, performa: 8, perawatan: 9, harga: 8 },
+    specs: { "Mesin": "150cc SOHC injeksi, manual kopling 5-speed, radiator",
+             "Konsumsi BBM (estimasi)": "±45–50 km/L pemakaian wajar (estimasi)",
+             "Tangki": "12 L", "Bobot": "±129 kg",
+             "Surat/pajak (listing)": "STNK+BPKB lengkap; pajak on/baru di 3 dari 4 listing patokan",
+             "Fitur": "Deltabox, monoshock, cakram depan-belakang, speedo digital" },
+    plus: ["Paling irit + injeksi + sparepart Yamaha melimpah di Jogja", "Listing pajak hidup nyata di bawah Rp8jt, pilihan unit banyak"],
+    minus: ["Umur 11-13 tahun: cek radiator, kopling, deltabox karat", "Posisi riding sporty, jok keras buat jarak jauh"],
+    cocok: "Pilihan utama: manual kopling irit buat kerja + Maxim harian." },
+  { id: "yamaha-vixion-old", name: "Yamaha Vixion Old 2009–2012 (bekas)", budget: "Budget maks Rp8 jt (bekas)",
+    priceShort: "Rp3,50–7,50jt · median Rp6,00jt",
+    price: "Rp3,50–7,50jt, median Rp6,00jt (n=5 DIY surat lengkap) · FB Marketplace Jogja/DIY · dicek 28 Des 2026 (2010 pajak on Rp7,50jt Bantul, 2012 pajak mati 2026 Rp7,00jt, 2012 pajak telat Rp6,00jt, 2009 mati pajak 2025 Rp5,00jt Sleman, 2009 Rp3,50jt Yogyakarta)",
+    trap: "Harga murah sering pajak mati bertahun-tahun — total pajak+denda+balik nama bisa menghapus selisihnya. Umur 14-17 tahun: cek rangka/deltabox karat, radiator bocor, kelistrikan, dan mesin ngebul.",
+    scores: { irit: 8.5, performa: 7.5, perawatan: 8.5, harga: 9.5 },
+    specs: { "Mesin": "150cc SOHC injeksi generasi awal, manual kopling 5-speed, radiator",
+             "Konsumsi BBM (estimasi)": "±40–45 km/L pemakaian wajar (estimasi)",
+             "Tangki": "12 L", "Bobot": "±125 kg",
+             "Surat/pajak (listing)": "STNK+BPKB lengkap; banyak pajak telat/mati — wajib hitung tunggakan",
+             "Fitur": "Deltabox, monoshock, cakram depan (belakang tromol di generasi awal)" },
+    plus: ["Termurah di katalog, sisa budget buat pajak/balik nama/servis", "Injeksi irit, sparepart masih gampang"],
+    minus: ["Paling tua: risiko karat, radiator, kelistrikan, pajak mati", "Rem belakang tromol, tampang jadul"],
+    cocok: "Budget ditekan semaksimal mungkin, siap beresin pajak & PR umur." },
+  { id: "yamaha-vixion-2018", name: "Yamaha Vixion 2018 (bekas) ⚠️ listing tunggal", budget: "Budget maks Rp8 jt (bekas, waspada)",
+    priceShort: "Rp8,00jt listing tunggal",
+    price: "Rp8,00jt listing tunggal Sleman surat lengkap mesin standar · FB Marketplace Jogja/DIY · dicek 28 Des 2026 — pembanding Vixion 2018 lain di Yogyakarta Rp12,50jt, jadi harga ini jauh di bawah pasar",
+    trap: "⚠️ Jauh di bawah pasar = wajib curiga: verifikasi STNK/BPKB asli, noka/nosin, pajak, riwayat kredit, dan kondisi mesin langsung. Jangan transfer duluan. Bila tidak terbukti bersih, abaikan dan ambil NVL.",
+    scores: { irit: 9, performa: 8.5, perawatan: 8.5, harga: 6 },
+    specs: { "Mesin": "150cc injeksi (generasi All New), manual kopling 5-speed",
+             "Konsumsi BBM (estimasi)": "±45 km/L pemakaian wajar (estimasi)",
+             "Tangki": "11 L", "Bobot": "±133 kg",
+             "Surat/pajak (listing)": "Diklaim lengkap — status pajak tidak disebut, wajib verifikasi",
+             "Fitur": "LED, speedo digital, monoshock, cakram depan-belakang" },
+    plus: ["Tahun paling muda bila unitnya terbukti bersih", "Irit injeksi + fitur modern"],
+    minus: ["Listing tunggal jauh di bawah pasar — risiko surat/kondisi", "Harga persis plafon, belum termasuk balik nama"],
+    cocok: "Hanya bila verifikasi surat & unit lolos total saat COD." },
+  { id: "honda-megapro-mono", name: "Honda MegaPro Mono 2012 (bekas)", budget: "Budget maks Rp8 jt (bekas)",
+    priceShort: "Rp7,95–8,00jt · median ±Rp7,98jt",
+    price: "Rp7,95–8,00jt, median ±Rp7,98jt (n=2 DIY surat lengkap) · FB Marketplace Jogja/DIY · dicek 28 Des 2026 (2012 surat lengkap pajak tertib Rp7,95jt Gunungkidul, 2012 AB Bantul komplit pajak hidup Rp8,00jt)",
+    trap: "Karbu, bukan injeksi — konsumsi & starter pagi kalah dari Vixion. Cek tangki karat (penyakit MegaPro), monoshock bocor, dan rantai keteng bunyi. Unit BPKB-only/STNK hilang dikeluarkan dari patokan.",
+    scores: { irit: 7.5, performa: 7.5, perawatan: 8.5, harga: 7.5 },
+    specs: { "Mesin": "150cc SOHC karburator, manual kopling 5-speed, air-cooled",
+             "Konsumsi BBM (estimasi)": "±38–42 km/L pemakaian wajar (estimasi)",
+             "Tangki": "13,2 L", "Bobot": "±136 kg",
+             "Surat/pajak (listing)": "STNK+BPKB lengkap, pajak hidup/tertib di kedua listing",
+             "Fitur": "Monoshock Pro-Link, cakram depan-belakang, tangki besar" },
+    plus: ["Honda bandel, sparepart murah, tangki 13,2L jarang isi bensin", "Pajak hidup di listing patokan"],
+    minus: ["Karbu lebih boros dari Vixion injeksi, harga mepet plafon", "Tangki rawan karat, umur 14 tahun"],
+    cocok: "Honda sederhana tangki besar, rela karbu demi ketangguhan." },
+  { id: "yamaha-byson", name: "Yamaha Byson 2012–2013 (bekas)", budget: "Budget maks Rp8 jt (bekas)",
+    priceShort: "Rp7,95–8,00jt · median Rp8,00jt",
+    price: "Rp7,95–8,00jt, median Rp8,00jt (n=3 DIY surat lengkap) · FB Marketplace Jogja/DIY · dicek 28 Des 2026 (2013 AB Sleman komplit pajak off 1 bulan Rp7,95jt, 2012 BPKB/STNK/faktur Rp8,00jt Gunungkidul, 2012 AB Bantul pajak on Rp8,00jt; unit STNK-only/zonk Rp3,50–4,80jt dikeluarkan)",
+    trap: "Banyak unit STNK-only/zonk murah — hanya ambil surat lengkap. Karbu + bodi besar: konsumsi paling boros di katalog, cek karbu vakum, tangki karat, dan shock belakang.",
+    scores: { irit: 6.5, performa: 7, perawatan: 8, harga: 7.5 },
+    specs: { "Mesin": "150cc SOHC karburator, manual kopling 5-speed, air-cooled",
+             "Konsumsi BBM (estimasi)": "±33–38 km/L pemakaian wajar (estimasi) — terboros di katalog",
+             "Tangki": "12 L", "Bobot": "±142 kg — terberat di katalog",
+             "Surat/pajak (listing)": "STNK+BPKB (+faktur di satu listing); pajak on/off 1 bulan",
+             "Fitur": "Bodi gambot, monoshock, cakram depan, ban lebar" },
+    plus: ["Tampang gambot, stabil, sparepart Yamaha gampang", "Surat lengkap pajak relatif hidup di budget"],
+    minus: ["Paling boros + berat — bertolak belakang dengan tujuan irit", "Karbu vakum rewel bila tidak terawat"],
+    cocok: "Suka bodi besar/stabil, irit bukan prioritas nomor satu." },
+  { id: "honda-megapro-primus", name: "Honda MegaPro Primus 2006 (bekas)", budget: "Budget maks Rp8 jt (bekas)",
+    priceShort: "Rp7,50jt listing DIY",
+    price: "Rp7,50jt (n=1 DIY surat lengkap pajak hidup, AB Gunungkidul, Bantul) · FB Marketplace Jogja/DIY · dicek 28 Des 2026 — pembanding Primus 2010 pajak on Yogyakarta Rp10,75jt di atas budget",
+    trap: "Umur 20 tahun: cek rangka karat/keropos, tangki, kelistrikan, dan mesin ngebul. Listing tunggal di budget — ketersediaan tidak dijamin.",
+    scores: { irit: 7, performa: 7.5, perawatan: 8, harga: 8 },
+    specs: { "Mesin": "160cc SOHC karburator, manual kopling 5-speed, air-cooled",
+             "Konsumsi BBM (estimasi)": "±35–40 km/L pemakaian wajar (estimasi)",
+             "Tangki": "13,2 L", "Bobot": "±135 kg",
+             "Surat/pajak (listing)": "STNK+BPKB komplit, pajak hidup (listing patokan)",
+             "Fitur": "Double shock, cakram depan, mesin GL-series legendaris" },
+    plus: ["Mesin 160cc torsi enak, sparepart GL-series melimpah & murah", "Pajak hidup di bawah budget"],
+    minus: ["Paling tua (2006), karbu, risiko karat rangka/tangki", "Listing tunggal di budget DIY"],
+    cocok: "Pecinta Honda klasik bandel, siap rawat motor umur 20 tahun." },
+  { id: "yamaha-vixion-nva", name: "Yamaha Vixion NVA 2015–2016 (bekas) ⚠️ umumnya di atas budget", budget: "Umumnya di atas Rp8 jt di Jogja",
+    priceShort: "Rp8,00–11,55jt · umumnya >Rp8jt",
+    price: "Rp8,00–11,55jt DIY surat lengkap · FB Marketplace Jogja/DIY · dicek 28 Des 2026 (2015 surat komplit pajak mati Rp8,00jt nego Yogyakarta, 2015 AB Sleman tangan pertama Rp9,20jt, 2015 pajak tertib AB Kulon Progo ±Rp10,30jt, 2015 pajak hidup panjang Rp10,90jt, 2016 pajak tertib Rp11,55jt) — hanya unit pajak mati yang menyentuh plafon",
+    trap: "NVA (2015-2016, lampu+undercowl beda dari NVL) umumnya di atas budget Jogja — jangan dipaksa; unit Rp8jt pajak mati, hitung tunggakan+balik nama. Cek deltabox, radiator, kopling seperti NVL.",
+    scores: { irit: 9, performa: 8, perawatan: 9, harga: 5.5 },
+    specs: { "Mesin": "150cc SOHC injeksi, manual kopling 5-speed, radiator",
+             "Konsumsi BBM (estimasi)": "±45–50 km/L pemakaian wajar (estimasi)",
+             "Tangki": "12 L", "Bobot": "±132 kg",
+             "Surat/pajak (listing)": "STNK+BPKB lengkap; unit di plafon pajak mati, unit pajak hidup Rp9,20jt+",
+             "Fitur": "Naked tegak, deltabox, monoshock, cakram depan-belakang" },
+    plus: ["Naked tegak nyaman buat Maxim + boncengan, irit injeksi", "Lebih muda dari NVL bila budget naik"],
+    minus: ["Umumnya di atas Rp8jt di Jogja saat dicek", "Unit plafon pajak mati"],
+    cocok: "Vixion naked paling nyaman — asal dapat unit pajak mati yang totalnya tetap masuk, atau budget naik." },
+  { id: "yamaha-r15-v2", name: "Yamaha R15 V2 2014–2015 (bekas) ⚠️ umumnya di atas budget", budget: "Umumnya di atas Rp8 jt di Jogja",
+    priceShort: "Rp7,90–10,50jt · median ±Rp9,75jt",
+    price: "Rp7,90–10,50jt, median ±Rp9,75jt (n=4 DIY) · FB Marketplace Jogja/DIY · dicek 28 Des 2026 (2014 Rp7,90jt Sleman kondisi sesuai foto, pajak hidup surat lengkap Rp9,50jt Yogyakarta, 2015 AB Kota Rp10,00jt Bantul, 2014 surat lengkap pajak off 1x Rp10,50jt Sleman)",
+    trap: "Unit Rp7,90jt satu-satunya di budget — verifikasi surat/pajak/kondisi fairing & mesin total. Fairing sport: posisi nunduk, jok boncengan sempit/tinggi — kurang nyaman buat Maxim bonceng penumpang harian dibanding Vixion naked.",
+    scores: { irit: 8.5, performa: 8.5, perawatan: 8, harga: 5 },
+    specs: { "Mesin": "150cc SOHC injeksi, manual kopling 6-speed, radiator",
+             "Konsumsi BBM (estimasi)": "±40–45 km/L pemakaian wajar (estimasi)",
+             "Tangki": "12 L", "Bobot": "±136 kg",
+             "Surat/pajak (listing)": "Surat lengkap di listing Rp9,50jt+; unit Rp7,90jt status surat tidak disebut",
+             "Fitur": "Sport fairing nunduk, deltabox, monoshock, cakram depan-belakang" },
+    plus: ["Tampang sport fairing, 6-speed, irit injeksi Yamaha", "Satu listing menyentuh budget"],
+    minus: ["Umumnya di atas Rp8jt; nunduk + boncengan tidak nyaman buat Maxim", "Fairing pecah mahal, umur 11-12 tahun"],
+    cocok: "Gaya sport fairing nomor satu, Maxim boncengan bukan prioritas." },
+  { id: "yamaha-r15-v3", name: "Yamaha R15 V3 2017–2020 (bekas) ⚠️ di atas budget", budget: "Di atas Rp8 jt di Jogja",
+    priceShort: "Rp8,70–19,50jt · di atas budget",
+    price: "Rp8,70–19,50jt DIY · FB Marketplace Jogja/DIY · dicek 28 Des 2026 (2018 Movistar SS lengkap pajak aktif Rp8,70jt Yogyakarta — terdekat ke budget, 2018 AB Bantul Rp15,50jt, 2020 tangan pertama Rp18,50jt Sleman, cash dealer Rp19,50jt) — TIDAK masuk Rp8jt saat dicek",
+    trap: "Jangan dipaksa masuk budget: unit terdekat Rp8,70jt pun di atas plafon sebelum balik nama. VVA + USD, posisi sangat nunduk, jok boncengan kecil/tinggi — paling tidak nyaman buat Maxim penumpang.",
+    scores: { irit: 8.5, performa: 9.5, perawatan: 8, harga: 3.5 },
+    specs: { "Mesin": "155cc SOHC VVA injeksi, manual kopling 6-speed + assist/slipper",
+             "Konsumsi BBM (estimasi)": "±40–45 km/L pemakaian wajar (estimasi)",
+             "Tangki": "11 L", "Bobot": "±137 kg",
+             "Surat/pajak (listing)": "SS lengkap pajak aktif di listing terdekat Rp8,70jt",
+             "Fitur": "Sport fairing nunduk, USD, LED, speedo digital, VVA" },
+    plus: ["Performa 155 VVA terkencang di daftar, fitur modern", "Irit untuk kelas sport"],
+    minus: ["Di atas budget Jogja; nunduk ekstrem + boncengan sempit", "Fairing/USB parts mahal bila jatuh"],
+    cocok: "Sport fairing modern — hanya bila budget naik di atas Rp8,70jt+balik nama." },
+  { id: "honda-cbr150r-k45g", name: "Honda CBR150R K45G 2016–2019 (bekas) ⚠️ di atas budget", budget: "Di atas Rp8 jt di Jogja",
+    priceShort: "Rp13,00–15,50jt · jauh di atas budget",
+    price: "Rp13,00–15,50jt DIY surat komplit · FB Marketplace Jogja/DIY · dicek 28 Des 2026 (2017 Repsol Rp13,00jt Yogyakarta, 2018 pajak hidup Rp13,45jt Bantul, 2019 Rp15,50jt Yogyakarta; CBR lokal K45A 2015 pun Rp10,00jt) — TIDAK masuk Rp8jt",
+    trap: "K45G (2016+, DOHC) jauh di atas budget Jogja — jangan tertukar CBR lokal K45A/CB150R. Posisi nunduk, boncengan sempit buat Maxim penumpang.",
+    scores: { irit: 8, performa: 9, perawatan: 8.5, harga: 2.5 },
+    specs: { "Mesin": "150cc DOHC injeksi, manual kopling 6-speed, radiator",
+             "Konsumsi BBM (estimasi)": "±38–43 km/L pemakaian wajar (estimasi)",
+             "Tangki": "12 L", "Bobot": "±135 kg",
+             "Surat/pajak (listing)": "STNK+BPKB komplit, pajak hidup di listing patokan",
+             "Fitur": "Sport fairing nunduk, LED, speedo digital, monoshock Pro-Link" },
+    plus: ["DOHC Honda bandel, sparepart melimpah", "Tampang sport fairing gagah"],
+    minus: ["Jauh di atas Rp8jt di Jogja; nunduk + boncengan kurang nyaman", "Fairing mahal bila pecah"],
+    cocok: "Hanya bila budget naik jauh — bukan kandidat Rp8jt saat ini." },
+  { id: "suzuki-gsx-r150", name: "Suzuki GSX-R150 2017–2018 (bekas) ⚠️ di atas budget", budget: "Di atas Rp8 jt di Jogja",
+    priceShort: "Rp12,00–16,00jt · jauh di atas budget",
+    price: "Rp12,00–16,00jt DIY surat lengkap · FB Marketplace Jogja/DIY · dicek 28 Des 2026 (2017 pajak off 2x Rp12,00jt Yogyakarta, 2017 keyless plat G Rp14,00jt, 2017 pajak off 2 tahun Rp15,50jt, 2018 pajak on plat AB Rp16,00jt) — TIDAK masuk Rp8jt",
+    trap: "GSX-R150 jauh di atas budget Jogja. Posisi paling nunduk + jok boncengan paling sempit di daftar — paling tidak cocok Maxim bonceng penumpang. Sparepart Suzuki lebih jarang dari Yamaha/Honda.",
+    scores: { irit: 8, performa: 9.5, perawatan: 7, harga: 2.5 },
+    specs: { "Mesin": "150cc DOHC injeksi, manual kopling 6-speed, radiator",
+             "Konsumsi BBM (estimasi)": "±38–43 km/L pemakaian wajar (estimasi)",
+             "Tangki": "11 L", "Bobot": "±131 kg",
+             "Surat/pajak (listing)": "STNK+BPKB lengkap; beberapa pajak off 2x",
+             "Fitur": "Sport fairing nunduk, keyless, LED, speedo digital" },
+    plus: ["Mesin DOHC terkencang di kelasnya, keyless", "Ringan untuk sport fairing"],
+    minus: ["Jauh di atas Rp8jt; nunduk ekstrem + boncengan sempit", "Sparepart Suzuki lebih jarang"],
+    cocok: "Performa sport murni — bukan kandidat budget/Maxim saat ini." }
+];
+
 var CONCLUSION_ASPECTS = {
   hp: [
     { key: "gaming", label: "🎮 Gaming", weight: 0.35, spec: "Chipset" },
@@ -2870,6 +3063,12 @@ var CONCLUSION_ASPECTS = {
     { key: "kamera", label: "📸 Kamera", weight: 0.20, spec: "Kamera" },
     { key: "cas", label: "⚡ Cas cepat", weight: 0.15, spec: "Cas" },
     { key: "microsd", label: "💾 microSD", weight: 0.10, spec: "microSD" }
+  ],
+  motor: [
+    { key: "irit", label: "⛽ Irit BBM", weight: 0.35, spec: "Konsumsi BBM (estimasi)" },
+    { key: "performa", label: "🏍️ Performa", weight: 0.25, spec: "Mesin" },
+    { key: "perawatan", label: "🔧 Perawatan/sparepart", weight: 0.20, spec: "Fitur" },
+    { key: "harga", label: "💰 Harga/kondisi", weight: 0.20, spec: "Surat/pajak (listing)" }
   ],
   laptop: [
     { key: "kuliah", label: "🎓 Kuliah UT", weight: 0.30, spec: "RAM" },
@@ -2902,7 +3101,9 @@ function gadgetConclusionHTML(a, b, kind) {
   var loser = winner === a ? b : a;
   var needLabel = kind === "hp"
     ? "gaming, baterai, kamera, cas cepat & microSD-mu"
-    : "kuliah UT, multitasking, GPU & portabilitasmu";
+    : kind === "motor"
+      ? "irit BBM, performa, perawatan & harga/kondisi motor manual koplingmu"
+      : "kuliah UT, multitasking, GPU & portabilitasmu";
   var lines = aspects.map(function (asp) {
     var va = Number(a.scores[asp.key]) || 0, vb = Number(b.scores[asp.key]) || 0;
     var verdict;
@@ -2927,7 +3128,7 @@ function gadgetConclusionHTML(a, b, kind) {
     '<div class="score-line"><span>Skor akhir ' + esc(b.name) + "</span><b>" + fmtScore(scoreB) + "/10</b></div>" +
     '<div class="score-line"><span>💰 ' + esc(a.name) + "</span><b>" + esc(a.priceShort) + "</b></div>" +
     '<div class="score-line"><span>💰 ' + esc(b.name) + "</span><b>" + esc(b.priceShort) + "</b></div>" +
-    '<p class="hint mt" style="margin-bottom:0">Harga second Jogja dicek 23–24 Des 2026 (FB Marketplace DIY) — listing berubah-ubah, cek ulang saat COD. Skor dari atribut spek terstruktur (bobot ' +
+    '<p class="hint mt" style="margin-bottom:0">Harga second Jogja dicek 23–24 Des 2026 untuk HP/laptop dan 28 Des 2026 untuk motor (FB Marketplace DIY) — listing berubah-ubah, cek ulang saat COD. Skor dari atribut spek terstruktur (bobot ' +
     aspects.map(function (x) { return x.label.replace(/^\S+ /, "") + " " + Math.round(x.weight * 100) + "%"; }).join(" · ") +
     "). Kondisi unit bekas tetap penentu akhir — pakai Checklist COD di bawah.</p>";
 }
@@ -2948,12 +3149,14 @@ function renderGadget() {
   if (note) note.textContent = "Urutan waterfall: " +
     state.targets.map(function (t) { return t.label; }).join(" → ") +
     ". Satu-satu, tuntas, baru lanjut. 💪";
-  if (!state.gadgetPick) state.gadgetPick = { hp: "", hpA: "", hpB: "", laptop: "", laptopA: "", laptopB: "" };
+  if (!state.gadgetPick) state.gadgetPick = { hp: "", hpA: "", hpB: "", laptop: "", laptopA: "", laptopB: "", motorA: "", motorB: "" };
   var pick = state.gadgetPick;
   fillGadgetSelect($("#hpCompareA"), HP_MODELS, "— Pilih Kandidat A —", pick.hpA);
   fillGadgetSelect($("#hpCompareB"), HP_MODELS, "— Pilih Kandidat B —", pick.hpB);
   fillGadgetSelect($("#laptopCompareA"), LAPTOP_MODELS, "— Pilih Kandidat A —", pick.laptopA);
   fillGadgetSelect($("#laptopCompareB"), LAPTOP_MODELS, "— Pilih Kandidat B —", pick.laptopB);
+  fillGadgetSelect($("#motorCompareA"), MOTOR_MODELS, "— Pilih Kandidat A —", pick.motorA);
+  fillGadgetSelect($("#motorCompareB"), MOTOR_MODELS, "— Pilih Kandidat B —", pick.motorB);
   var baseEl = $("#currentPhoneNote"); if (baseEl) baseEl.textContent = "📱 HP kamu sekarang: " + (state.currentPhone || "Poco X3 NFC") + " (Snapdragon 732G · IPS 120Hz · 64MP · 5.160mAh 33W · NFC · stereo). Semua kandidat di bawah wajib 5G + slot microSD + baterai ≥5.000mAh dan dipilih sebagai upgrade nyata dari HP ini — aspek yang turun/kompromi ditandai di label ⬆️ tiap kandidat.";
   var hpA = gadgetModel(HP_MODELS, pick.hpA), hpB = gadgetModel(HP_MODELS, pick.hpB);
   var lapA = gadgetModel(LAPTOP_MODELS, pick.laptopA), lapB = gadgetModel(LAPTOP_MODELS, pick.laptopB);
@@ -2961,6 +3164,10 @@ function renderGadget() {
   $("#hpConclusion").innerHTML = gadgetConclusionHTML(hpA, hpB, "hp");
   $("#laptopCompare").innerHTML = gadgetCompareHTML(lapA, lapB, "laptop");
   $("#laptopConclusion").innerHTML = gadgetConclusionHTML(lapA, lapB, "laptop");
+  var motA = gadgetModel(MOTOR_MODELS, pick.motorA), motB = gadgetModel(MOTOR_MODELS, pick.motorB);
+  var mc = $("#motorCompare"), mcon = $("#motorConclusion");
+  if (mc) mc.innerHTML = gadgetCompareHTML(motA, motB, "motor");
+  if (mcon) mcon.innerHTML = gadgetConclusionHTML(motA, motB, "motor");
   $("#codList").innerHTML = COD_ITEMS.map(function (item, i) {
     var on = !!state.cod[i];
     return '<label class="check ' + (on ? "done" : "") + '"><input type="checkbox" data-cod="' + i + '"' +
@@ -2976,12 +3183,13 @@ function renderGadget() {
 function initGadget() {
   $("#codReset").onclick = function () { state.cod = {}; save(); renderGadget(); };
   [["#hpCompareA", "hpA"], ["#hpCompareB", "hpB"],
-   ["#laptopCompareA", "laptopA"], ["#laptopCompareB", "laptopB"]
+   ["#laptopCompareA", "laptopA"], ["#laptopCompareB", "laptopB"],
+   ["#motorCompareA", "motorA"], ["#motorCompareB", "motorB"]
   ].forEach(function (pair) {
     var sel = $(pair[0]);
     if (!sel) return;
     sel.onchange = function () {
-      if (!state.gadgetPick) state.gadgetPick = { hp: "", hpA: "", hpB: "", laptop: "", laptopA: "", laptopB: "" };
+      if (!state.gadgetPick) state.gadgetPick = { hp: "", hpA: "", hpB: "", laptop: "", laptopA: "", laptopB: "", motorA: "", motorB: "" };
       state.gadgetPick[pair[1]] = sel.value;
       save(); renderGadget();
     };

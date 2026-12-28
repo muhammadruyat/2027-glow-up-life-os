@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080c14">
-<meta name="description" content="2027 Glow-Up & Life OS — keuangan, diet, gym, skincare, gadget & kuliah UT dalam satu aplikasi web.">
+<meta name="description" content="2027 Glow-Up & Life OS — keuangan, diet, gym, skincare, gadget & motor second dalam satu aplikasi web.">
 <title>2027 Glow-Up &amp; Life OS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <div id="splash" role="status" aria-label="Memuat 2027 Glow-Up dan Life OS">
@@ -30,7 +30,7 @@
   </div>
   <div class="splash-text">
     <div class="splash-title">2027 Glow-Up<br><span class="grad-text">&amp; Life OS</span></div>
-    <div class="splash-sub">Keuangan · Diet · Gym · Skincare · Kuliah UT</div>
+    <div class="splash-sub">Keuangan · Diet · Gym · Skincare · Motor Second</div>
     <div class="splash-bar"><i></i></div>
     <div class="splash-skip">Ketuk untuk lewati</div>
   </div>
@@ -58,7 +58,7 @@ setTimeout(hide,1500);})();
     <button class="nav" data-nav="keuangan"><span class="ic">💰</span>Keuangan</button>
     <button class="nav" data-nav="diet"><span class="ic">🥗</span>Diet &amp; AI Food Scan</button>
     <button class="nav" data-nav="gym"><span class="ic">🏋️</span>Gym &amp; Skincare</button>
-    <button class="nav" data-nav="gadget"><span class="ic">📱</span>Target Gadget &amp; Kuliah UT</button>
+    <button class="nav" data-nav="gadget"><span class="ic">📱</span>Target Gadget &amp; Motor</button>
     <button class="nav" data-nav="pengingat"><span class="ic">⏰</span>Pusat Pengingat</button>
     <div class="foot" id="sidebarAccount">Data di database (D1), tanpa login.<br>© nadasaurus</div>
   </aside>
@@ -78,7 +78,7 @@ setTimeout(hide,1500);})();
     <!-- ================= DASHBOARD ================= -->
     <section class="view active" id="view-dashboard">
       <div class="card hero mb">
-        <span class="pill">✨ Misi 2027: badan sehat, kulit bersih, gadget baru, kuliah UT</span>
+        <span class="pill">✨ Misi 2027: badan sehat, kulit bersih, HP baru, motor second manual kopling</span>
         <div class="big">Saldo tabungan <span class="grad-text" id="dashSaldo">Rp0</span></div>
         <p class="muted" style="margin:0">Surplus bulanan <b class="pos" id="dashSurplus">Rp0</b> · Target terdekat:
           <b id="dashNextTarget">—</b> <span id="dashNextEta" class="pill green">—</span></p>
@@ -135,7 +135,7 @@ setTimeout(hide,1500);})();
         <p class="hint" id="dashEtaHint">Saldo + surplus dialokasikan berurutan mengikuti urutan targetmu. Nama &amp; nominal target bisa diedit di tab Keuangan — ETA di sini ikut berubah real-time.</p>
         <div id="dashEta"></div>
         <div class="btnrow mt"><button class="btn" data-nav="roadmap">🗺️ Lihat Roadmap</button>
-        <button class="btn" data-nav="gadget">📱 Detail Gadget &amp; UT</button>
+        <button class="btn" data-nav="gadget">📱 Detail Gadget &amp; Motor</button>
         <button class="btn" data-nav="keuangan">💰 Atur Keuangan</button></div>
       </div>
 
@@ -165,17 +165,17 @@ setTimeout(hide,1500);})();
     <section class="view" id="view-roadmap">
       <span class="kicker">🗺️ Roadmap · Des 2026 – Jun 2027</span>
       <h2>Roadmap Glow-Up &amp; Life OS</h2>
-      <p class="lead">Rencana awal per bulan: fondasi di Des 2026, lalu HP → laptop UT → daftar &amp; UKT UT berurutan, sambil diet, latihan, dan skincare jalan terus. <b>Semua nominal bertanda ✎ bisa diketuk untuk diedit langsung di tempatnya</b> — nominal yang sama berubah di semua bulan, checklist, dan milestone sekaligus. Ketuk <b>Detail checklist</b> di tiap bulan untuk membuka daftar langkahnya — centangan dan editan nominal tersimpan otomatis di database (D1).</p>
+      <p class="lead">Rencana awal per bulan: fondasi di Des 2026, lalu SIM + Maxim (Januari, gaji cair) → HP → motor second manual kopling berurutan (laptop UT + UKT ditunda dulu), sambil diet, latihan, dan skincare jalan terus. <b>Semua nominal bertanda ✎ bisa diketuk untuk diedit langsung di tempatnya</b> — nominal yang sama berubah di semua bulan, checklist, dan milestone sekaligus. Ketuk <b>Detail checklist</b> di tiap bulan untuk membuka daftar langkahnya — centangan dan editan nominal tersimpan otomatis di database (D1).</p>
 
       <div class="card hero mb">
         <span class="pill">🗺️ Des 2026 → Jun 2027 · 6 periode</span>
         <div class="big">Progress checklist <span class="grad-text" id="roadmapProgressText">0/0</span></div>
         <div class="bar" style="max-width:520px"><i id="roadmapProgressBar" style="width:0%"></i></div>
-        <p class="muted" style="margin:0">Milestone besar: 📱 HP (Jan 2027) → 💻 laptop UT (Apr 2027) → 🎓 daftar + UKT UT (Mei–Jun 2027), plus ⚖️ berat 66–72 kg di Apr 2027.</p>
+        <p class="muted" style="margin:0">Milestone besar: 🪪 SIM C + 🛵 Maxim (Jan 2027) → 📱 HP → 🏍️ motor second Rp8jt (bulan mengikuti ETA hitungan), plus ⚖️ berat 66–72 kg di Apr 2027. 🎓 Laptop UT + UKT ditunda dulu.</p>
       </div>
 
       <div class="note blue mb">
-        <b>Catatan jujur:</b> tanggal &amp; nominal di roadmap ini adalah <b>estimasi hitungan rencana awal</b>, bukan janji. <b>Membuka roadmap tidak mengubah data keuanganmu</b> (tetap apa adanya, mulai dari 0) — sinkronisasi hanya terjadi saat kamu <b>benar-benar mengedit</b>: mengedit komponen pemasukan XL / Maxim / gym / transport / target HP-laptop-UKT di roadmap ikut mengubah nilai terkait di tab <b>Keuangan</b>, dan mengeditnya di Keuangan ikut mengubah roadmap. <b>Surplus adalah hasil hitung</b> (pemasukan XL rencana [+ Maxim] − pengeluaran plan [− gym]) jadi tidak diedit langsung; edit komponennya, surplus bergerak sendiri. Pengeluaran plan sendiri turunan: pengeluaran lain + <b>transport aktif</b> (bensin <b>Rp300.000/bln</b>, atau Trans Jogja <b>Rp5.400 pulang-pergi/hari × hari kerja</b> — atur mode &amp; angkanya di kartu Transport di bawah). Dana awal &amp; saldo mulai bisa diedit — prorate XL menyesuaikan agar hitungannya tetap klop. Anggaran skincare tahap 1/2 belum punya nominal plan awal (mulai Rp0) — ketuk untuk mengisinya. Kalau realita bergeser, sesuaikan langkahnya, bukan menyerah. 💪
+        <b>Catatan jujur:</b> tanggal &amp; nominal di roadmap ini adalah <b>estimasi hitungan rencana awal</b>, bukan janji. <b>Membuka roadmap tidak mengubah data keuanganmu</b> (tetap apa adanya, mulai dari 0) — sinkronisasi hanya terjadi saat kamu <b>benar-benar mengedit</b>: mengedit komponen pemasukan XL / Maxim / gym / transport / target HP-motor di roadmap ikut mengubah nilai terkait di tab <b>Keuangan</b>, dan mengeditnya di Keuangan ikut mengubah roadmap. <b>Surplus adalah hasil hitung</b> (pemasukan XL rencana [+ Maxim] − pengeluaran plan [− gym]) jadi tidak diedit langsung; edit komponennya, surplus bergerak sendiri. Pengeluaran plan sendiri turunan: pengeluaran lain + <b>transport aktif</b> (bensin <b>Rp300.000/bln</b>, atau Trans Jogja <b>Rp5.400 pulang-pergi/hari × hari kerja</b> — atur mode &amp; angkanya di kartu Transport di bawah). Dana awal &amp; saldo mulai bisa diedit — prorate XL menyesuaikan agar hitungannya tetap klop. Anggaran skincare tahap 1/2 belum punya nominal plan awal (mulai Rp0) — ketuk untuk mengisinya. Kalau realita bergeser, sesuaikan langkahnya, bukan menyerah. 💪
       </div>
 
       <div id="roadmapSalary" class="mb"></div>
@@ -450,10 +450,10 @@ setTimeout(hide,1500);})();
       </div>
     </section>
 
-    <!-- ================= GADGET & UT ================= -->
+    <!-- ================= GADGET & MOTOR ================= -->
     <section class="view" id="view-gadget">
-      <span class="kicker">📱 Gadget &amp; UT · biru</span>
-      <h2>Target Gadget &amp; Kuliah UT</h2>
+      <span class="kicker">📱 Gadget &amp; Motor · biru</span>
+      <h2>Target Gadget &amp; Motor</h2>
       <p class="lead">Budget di sini sinkron dengan ETA waterfall di Keuangan — ubah di mana saja, semua ikut berubah.</p>
 
       <div class="card mb">
@@ -482,7 +482,26 @@ setTimeout(hide,1500);})();
       </div>
 
       <div class="card mb">
-        <h3>💻 Bandingkan Laptop UT (maks Rp4,5 jt)</h3>
+        <h3>🏍️ Bandingkan Motor Second Manual Kopling (maks Rp8 jt)</h3>
+        <p class="hint">Target 2 setelah HP: <b>motor second manual kopling irit bensin</b>, budget <b>Rp8.000.000</b> (editable di Budget Target di atas, sinkron Roadmap/Keuangan). Pilih <b>Kandidat A</b> dan <b>Kandidat B</b> — spek tampil setelah dipilih, panel <b>Kesimpulan</b> berbobot <b>Irit BBM 35% · Performa 25% · Perawatan/sparepart 20% · Harga/kondisi 20%</b>. Harga = listing <b>FB Marketplace DIY dicek 28 Des 2026</b>, filter manual kopling + surat lengkap ≤Rp8jt (STNK-only/zonk/placeholder dikeluarkan). <b>Vixion NVL</b> kandidat utama (injeksi irit, median ±Rp7,68jt pajak hidup). Opsi pilihanmu juga dicek apa adanya: <b>Vixion NVA</b> umumnya Rp9,20jt+ (unit plafon pajak mati), <b>R15 V2</b> median ±Rp9,75jt, <b>R15 V3</b> terdekat Rp8,70jt, <b>CBR150R K45G</b> Rp13,00jt+, <b>GSX-R150</b> Rp12,00jt+ — yang di atas budget ditandai ⚠️ di katalog, tidak dipaksa masuk. <b>Catatan jujur:</b> sport fairing (R15/CBR/GSX-R) posisi nunduk + jok boncengan sempit/tinggi, kurang nyaman buat Maxim bonceng penumpang harian; Vixion naked tegak jauh lebih enak buat itu. Konsumsi BBM = <b>estimasi</b> pemakaian wajar. Siapkan biaya balik nama/pajak di luar harga unit — pakai Checklist COD motor di bawah.</p>
+        <div class="frow">
+          <div class="field"><label class="flabel" for="motorCompareA">Kandidat A — Motor</label>
+            <select id="motorCompareA"><option value="">— Pilih Kandidat A —</option></select></div>
+          <div class="field"><label class="flabel" for="motorCompareB">Kandidat B — Motor</label>
+            <select id="motorCompareB"><option value="">— Pilih Kandidat B —</option></select></div>
+        </div>
+        <div class="compare-layout">
+          <div id="motorCompare"><p class="gadget-placeholder">👆 Belum ada motor dipilih. Pilih Kandidat A dan B untuk melihat spek berdampingan.</p></div>
+          <aside class="conclusion" id="motorConclusion" aria-label="Kesimpulan perbandingan motor">
+            <h4>🏆 Kesimpulan</h4>
+            <p class="gadget-placeholder">Kesimpulan muncul setelah Kandidat A dan B dipilih.</p>
+          </aside>
+        </div>
+      </div>
+
+      <div class="card mb">
+        <h3>💻 Bandingkan Laptop UT (maks Rp4,5 jt) — ⏸️ DITUNDA</h3>
+        <p class="hint"><b>Laptop UT ditunda dulu</b> — target aktif sekarang HP → motor second. Katalog 13 kandidat laptop tetap disimpan di sini untuk rencana berikutnya, tidak masuk waterfall aktif.</p>
         <p class="hint">Pilih <b>Kandidat A</b> dan <b>Kandidat B</b> — spek tampil setelah dipilih, panel <b>Kesimpulan</b> menyimpulkan mana yang lebih unggul dengan bobot <b>Kuliah UT 30% · Multitasking 25% · GPU 25% · Portabilitas 20%</b>. Harga di tiap kandidat = <b>kisaran listing second Jogja hasil riset 23–24 Des 2026</b> (FB Marketplace DIY). <b>Baru v17 (total 13 kandidat):</b> NEC VersaPro VK540C (Ryzen 5 5500U, ±971g, median Rp3,35jt, skor 8,75 — keyboard Jepang + baterai 2–3 jam), Acer Aspire 5 A515-45 (5500U, SSD 512GB, Rp4,50jt pas batas listing lama, skor 8,33), ThinkPad E14 Gen 4 AMD (5425U, Rp3,85jt, skor 8,31). <b>Jujur:</b> tidak ada yang mengalahkan ThinkPad X13 Gen 2 secara total di budget ≤Rp4,5jt — NEC paling dekat dan menang harga/bobot. Harga listing berubah-ubah — <b>cek ulang harga &amp; kondisi langsung saat COD di Jogja</b>, jangan transfer duluan.</p>
         <div class="frow">
           <div class="field"><label class="flabel" for="laptopCompareA">Kandidat A — Laptop</label>
@@ -507,13 +526,13 @@ setTimeout(hide,1500);})();
         </div>
 
         <div class="card">
-          <h3>🎓 Persiapan Kuliah UT</h3>
+          <h3>🎓 Kuliah UT — ⏸️ Ditunda Dulu</h3>
           <ul class="tight">
-            <li>Siapkan dana UKT per semester sesuai target di atas — jangan sampai mengganggu dana darurat.</li>
+            <li>UT ditunda sampai motor beres — dana UKT tidak lagi di waterfall aktif.</li>
             <li>Dokumen: ijazah terakhir, KTP, KK, pas foto — scan &amp; simpan digitalnya.</li>
             <li>Cek jadwal pendaftaran &amp; registrasi mata kuliah di situs resmi UT (ut.ac.id) — tanggal bisa berubah tiap semester.</li>
             <li>Atur jadwal belajar tetap (mis. 1 jam setelah rutinitas malam) — kuliah jarak jauh menang di konsistensi.</li>
-            <li>Laptop + kuota stabil adalah “kampus”-mu: prioritaskan keduanya sebelum upgrade lain.</li>
+            <li>Katalog laptop tetap disimpan di atas untuk saat rencana UT jalan lagi.</li>
           </ul>
           <div class="note blue" id="waterfallNote">Urutan waterfall mengikuti targetmu di atas. Satu-satu, tuntas, baru lanjut. 💪</div>
         </div>
@@ -573,7 +592,7 @@ setTimeout(hide,1500);})();
 
 <div id="toasts" aria-live="polite"></div>
 
-<script src="app.js?v=19" defer></script>
+<script src="app.js?v=20" defer></script>
 
 
 

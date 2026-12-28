@@ -44,7 +44,7 @@ config production + preview Pages project. Tidak ada secret di repo.
 | `index.html` + `style.css` + `app.js` | Aplikasi SPA (Chart.js via CDN opsional, ada fallback canvas) |
 | `manifest.webmanifest` | Manifest PWA |
 | `icon.svg` | Ikon aplikasi (SVG teks) |
-| `sw.js` | Service worker: cache shell v19, network-first, `/api/*` tidak pernah di-cache |
+| `sw.js` | Service worker: cache shell v20, network-first, `/api/*` tidak pernah di-cache |
 | `_worker.js` | Pages Functions tanpa login: `/api/health`, `GET/PUT /api/state` (satu state bersama di D1) |
 | `wrangler.jsonc` | Konfigurasi Pages + binding D1 `DB` |
 | `migrations/0001_init.sql` | Skema D1 lama (akun, tidak lagi dipakai sejak v9) |
@@ -94,6 +94,20 @@ config production + preview Pages project. Tidak ada secret di repo.
   rencana proyeksi: saldo aktual tetap 0 sampai **Catat** per komponen
   ditekan saat uang cair. Migrasi sekali jalan `salaryV19` tidak menimpa
   editan sesudahnya.
+- **Rencana motor + katalog motor (v20)** — waterfall aktif **HP Rp3jt →
+  Motor Second manual kopling Rp8jt** (editable sinkron Roadmap/Keuangan/
+  Gadget); laptop UT + UKT **ditunda** (keluar waterfall, katalog laptop
+  tetap disimpan berlabel ditunda). Roadmap: gaji cair tgl 5 Jan → **SIM C
+  Rp250.000 + daftar Maxim top-up Rp50.000** milestone Januari, HP
+  berikutnya, motor mengikuti ETA hitungan (tidak dikunci tanggal).
+  Tab **Gadget & Motor**: dropdown Kandidat A/B motor + kesimpulan
+  berbobot **Irit BBM 35% · Performa 25% · Perawatan 20% · Harga/kondisi
+  20%**, 11 kandidat dari FB Marketplace DIY dicek 28 Des 2026 (Vixion
+  NVL median ±Rp7,68jt kandidat utama; NVA/R15 V2 umumnya di atas budget,
+  R15 V3/CBR K45G/GSX-R150 di atas budget — ditandai ⚠️ apa adanya) +
+  checklist COD motor (surat/pajak/noka-nosin/kopling/test ride/balik
+  nama estimasi). Sport fairing nunduk + boncengan sempit vs Vixion naked
+  tegak untuk Maxim dicatat jujur. Migrasi sekali jalan `motorPlanV20`.
 - **Keuangan** — semua nominal inline-editable, surplus & ETA terhitung
   ulang real-time. Setiap baris pemasukan/pengeluaran punya tombol
   **＋ Catat / − Catat**: satu tap mencatat transaksi sebesar nominal
