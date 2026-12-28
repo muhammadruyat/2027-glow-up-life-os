@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v17: 16 kandidat HP + 13 laptop maks Rp4,5jt, HP Rp3jt wajib 5G+microSD, deep research greget 24 Des 2026).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v18: transport bensin Rp300rb/bln vs Trans Jogja Rp5.400 PP/hari, mode aktif menggerakkan surplus/ETA; katalog gadget v17 tetap 16 HP + 13 laptop).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -76,7 +76,7 @@ function defaultState() {
     expense: [
       { id: uid(), label: "Kost", amount: 0 },
       { id: uid(), label: "Makan / belanja bahan", amount: 0 },
-      { id: uid(), label: "Bensin", amount: 0 },
+      { id: "transport-bensin", label: "Bensin", amount: 300000 },
       { id: uid(), label: "Kuota", amount: 0 },
       { id: uid(), label: "Skincare", amount: 0 },
       { id: uid(), label: "Gym", amount: 0 },
@@ -138,6 +138,8 @@ function defaultState() {
     hpBudgetV14: true, /* budget HP maks Rp3jt sudah diterapkan (migrasi sekali jalan) */
     laptopBudgetV16: true, /* budget laptop maks Rp4,5jt sudah diterapkan (migrasi sekali jalan) */
     catalogVersion: 17, /* katalog gadget v17: HP 16 + laptop 13 (migrasi sekali jalan) */
+    transport: { mode: "bensin", bensin: 300000, tjTarif: 5400, tjHari: 26, rowId: "transport-bensin" },
+    transportV18: true, /* bensin Rp300rb + opsi Trans Jogja sudah diterapkan (migrasi sekali jalan) */
     reminders: { pagi: true, siang: true, malam: true, eksfo: true },
     lastFired: {},
     geminiKey: ""
@@ -298,6 +300,106 @@ function applyCatalogV17(s) {
   }
   return true;
 }
+
+/* ---------- Transport v18: bensin vs Trans Jogja (satu sumber) ----------
+   state.transport adalah satu-satunya sumber nominal transport:
+   mode aktif ("bensin" | "tj"), bensin/bln, tarif Trans Jogja
+   pulang-pergi per hari, dan hari kerja/bln. Biaya TJ/bln turunan
+   tarif x hari (default Rp5.400 x 26 = Rp140.400); selisih hemat
+   vs bensin default Rp300.000 - Rp140.400 = Rp159.600.
+   Baris pengeluaran transport di Keuangan SELALU = biaya mode aktif
+   (label Bensin / Trans Jogja), jadi surplus & ETA Keuangan/Dashboard
+   mengikuti mode terpilih. Kartu Transport tampil di Roadmap DAN
+   Keuangan; edit di mana pun mengubah state.transport yang sama. */
+var TRANSPORT_DEFAULT = { mode: "bensin", bensin: 300000, tjTarif: 5400, tjHari: 26 };
+function sanitizeTransport(s) {
+  if (!s.transport || typeof s.transport !== "object" || Array.isArray(s.transport)) s.transport = {};
+  var t = s.transport, d = TRANSPORT_DEFAULT;
+  if (t.mode !== "bensin" && t.mode !== "tj") t.mode = d.mode;
+  ["bensin", "tjTarif"].forEach(function (k) {
+    var v = Number(t[k]);
+    t[k] = isFinite(v) && v >= 0 ? Math.round(v) : d[k];
+  });
+  var h = Number(t.tjHari);
+  t.tjHari = isFinite(h) && h >= 0 ? Math.min(31, Math.round(h)) : d.tjHari;
+  if (typeof t.rowId !== "string") t.rowId = "";
+  return t;
+}
+function tjMonthlyCost(t) { t = t || sanitizeTransport(state); return t.tjTarif * t.tjHari; }
+function transportActiveCost(t) {
+  t = t || sanitizeTransport(state);
+  return t.mode === "tj" ? tjMonthlyCost(t) : t.bensin;
+}
+function transportRowOf(s) {
+  if (!Array.isArray(s.expense)) return null;
+  var t = (s.transport && typeof s.transport === "object") ? s.transport : {};
+  var byId = t.rowId ? s.expense.filter(function (r) { return r.id === t.rowId; })[0] : null;
+  if (byId) return byId;
+  return s.expense.filter(function (r) {
+    return /bensin|trans\s*jogja|transport/i.test(String(r.label || ""));
+  })[0] || null;
+}
+function isTransportRow(kind, row) {
+  return kind === "expense" && !!row && transportRowOf(state) === row;
+}
+/* Samakan baris pengeluaran transport dengan mode aktif. Membuat
+   barisnya bila belum ada (mis. state lama tanpa baris bensin). */
+function syncTransportRow(s) {
+  var t = sanitizeTransport(s);
+  if (!Array.isArray(s.expense)) return null;
+  var row = transportRowOf(s);
+  if (!row) {
+    row = { id: t.rowId || "transport-bensin", label: "Bensin", amount: 0 };
+    s.expense.push(row);
+  }
+  t.rowId = row.id;
+  row.label = t.mode === "tj" ? "Trans Jogja" : "Bensin";
+  row.amount = transportActiveCost(t);
+  return row;
+}
+/* Migrasi v18 (sekali jalan, flag transportV18): bensin naik dari
+   Rp250.000 menjadi Rp300.000/bln + opsi Trans Jogja. Nilai lama
+   persis 0 / Rp250.000 (default lama / data yang masih 0) dinaikkan
+   ke Rp300.000; editan pengguna lain (mis. bensin Rp275.000)
+   DIPERTAHANKAN sebagai nominal bensinnya. Override Roadmap
+   pengeluaranPlan lama dikonversi ke pengeluaranLain (= total lama
+   - bensin lama Rp250.000) agar pengeluaran plan turunan baru =
+   pengeluaranLain + transport aktif, sehingga surplus roadmap ikut
+   menyesuaikan (+Rp50.000 di mode bensin). Data keuangan lain
+   (saldo/transaksi/target/pemasukan/pengeluaran lain) tidak
+   disentuh. Dipanggil SEBELUM default diisi agar flag state lama
+   terdeteksi; flag membuat edit sesudahnya tidak ditimpa lagi. */
+function applyTransportV18(s) {
+  if (!s || typeof s !== "object" || s.transportV18) return false;
+  s.transportV18 = true;
+  var oldT = (s.transport && typeof s.transport === "object" && !Array.isArray(s.transport)) ? s.transport : null;
+  var row = transportRowOf(s);
+  var bensin = null;
+  if (oldT && isFinite(Number(oldT.bensin))) bensin = Number(oldT.bensin);
+  else if (s.roadmapAmounts && isFinite(Number(s.roadmapAmounts.bensin))) bensin = Number(s.roadmapAmounts.bensin);
+  else if (row && isFinite(Number(row.amount))) bensin = Number(row.amount);
+  if (bensin === null || bensin === 0 || bensin === 250000) bensin = 300000;
+  s.transport = {
+    mode: oldT && oldT.mode === "tj" ? "tj" : "bensin",
+    bensin: Math.max(0, Math.round(bensin)),
+    tjTarif: oldT && isFinite(Number(oldT.tjTarif)) && Number(oldT.tjTarif) >= 0 ? Math.round(Number(oldT.tjTarif)) : 5400,
+    tjHari: oldT && isFinite(Number(oldT.tjHari)) && Number(oldT.tjHari) >= 0 ? Math.min(31, Math.round(Number(oldT.tjHari))) : 26,
+    rowId: row ? row.id : "transport-bensin"
+  };
+  if (s.roadmapAmounts && typeof s.roadmapAmounts === "object") {
+    delete s.roadmapAmounts.bensin;
+    if (s.roadmapAmounts.pengeluaranPlan !== undefined) {
+      var totalLama = Number(s.roadmapAmounts.pengeluaranPlan);
+      if (isFinite(totalLama) && totalLama !== 1711107) {
+        s.roadmapAmounts.pengeluaranLain = Math.max(0, Math.round(totalLama) - 250000);
+      }
+      delete s.roadmapAmounts.pengeluaranPlan;
+    }
+  }
+  syncTransportRow(s);
+  return true;
+}
+
 var LS_KEY = "lifeos2027.v2"; /* kunci baru: data lama tidak dimuat, mulai dari 0 */
 var state = loadState();
 function loadState() {
@@ -305,7 +407,7 @@ function loadState() {
     var raw = localStorage.getItem(LS_KEY);
     if (!raw) return defaultState();
     var s = JSON.parse(raw), d = defaultState();
-    applyCatalogV17(s); /* sebelum default diisi, agar state lama terdeteksi */
+    applyCatalogV17(s); applyTransportV18(s); /* sebelum default diisi, agar state lama terdeteksi */
     for (var k in d) if (s[k] === undefined) s[k] = d[k];
     /* Migrasi v7: Kebutuhan Bahan kini daftar statis saja — buang state
        bahan lama (harga/edit/sinkron v6) agar tidak error & tidak dipakai. */
@@ -314,6 +416,7 @@ function loadState() {
     if (!s.roadmap || typeof s.roadmap !== "object" || Array.isArray(s.roadmap)) s.roadmap = {};
     sanitizeRoadmapAmounts(s);
     applyHpBudgetV14(s); applyLaptopBudgetV16(s);
+    sanitizeTransport(s); syncTransportRow(s);
     if (!Array.isArray(s.targets) || !s.targets.length) s.targets = d.targets;
     if ("bahan" in s) {
       delete s.bahan;
@@ -453,8 +556,12 @@ function renderDashboard() {
    danaAwal = prorate + sisa iServis dan
    saldoMulai = danaAwal - SIM C - timbangan selalu klop.
    Surplus murni turunan (gaji [+Maxim] - pengeluaran plan [-gym]),
-   tidak diedit langsung. Pengeluaran plan dasar Rp1.711.107 adalah
-   angka tersirat plan awal: gaji Rp3.175.387 - surplus Rp1.464.280.
+   tidak diedit langsung. Pengeluaran plan dasar kini turunan:
+   pengeluaranLain Rp1.461.107 (= total plan lama Rp1.711.107 -
+   bensin lama Rp250.000) + transport aktif dari state.transport
+   (bensin Rp300.000 default, atau Trans Jogja tarif x hari).
+   Jadi surplus Jan default Rp3.175.387 - Rp1.761.107 = Rp1.414.280
+   di mode bensin, dan naik Rp159.600 di mode Trans Jogja default.
    Anggaran skincare tahap 1/2 sebelumnya tidak punya nominal plan,
    jadi mulai Rp0 untuk diisi pengguna (tidak dikarang).
    Reset nominal = hapus override (roadmap kembali plan awal) TANPA
@@ -462,14 +569,20 @@ function renderDashboard() {
    menyinkronkan lagi. Semua tersimpan di state/D1, tanpa login. */
 var ROADMAP_PLAN = {
   prorateXL: 759535, sisaIServis: 510000, simC: 250000, timbanganSF400: 35000,
-  gajiXL: 3175387, pengeluaranPlan: 1711107, targetHP: 3000000,
+  gajiXL: 3175387, pengeluaranLain: 1461107, targetHP: 3000000,
   maxim: 500000, topupMaxim: 50000, gym: 150000,
   skincare1: 0, skincare2: 0, targetLaptop: 4500000, targetUKT: 3200000
 };
 var ROADMAP_AMOUNT_LABELS = {
   danaAwal: "Dana awal", prorateXL: "Prorate XL", sisaIServis: "Sisa iServis",
   simC: "SIM C", timbanganSF400: "Timbangan SF-400", saldoMulai: "Saldo mulai",
-  gajiXL: "Gaji XL", pengeluaranPlan: "Pengeluaran plan dasar",
+  gajiXL: "Gaji XL", pengeluaranLain: "Pengeluaran plan lain (di luar transport)",
+  pengeluaranPlan: "Pengeluaran plan dasar (turunan)",
+  bensin: "Bensin per bulan", tjTarif: "Tarif Trans Jogja pulang-pergi per hari",
+  tjHari: "Hari kerja per bulan (Trans Jogja)",
+  tjBulanan: "Trans Jogja per bulan (turunan)",
+  hematTJ: "Selisih hemat Trans Jogja vs bensin (turunan)",
+  transportAktif: "Transport aktif per bulan (turunan)",
   surplusJan: "Surplus Jan 2027 (turunan)", surplusFeb: "Surplus Feb 2027 (turunan)",
   surplusMar: "Surplus Mar 2027 (turunan)", targetHP: "Target HP",
   maxim: "Maxim per bulan", topupMaxim: "Top-up awal Maxim", gym: "Gym per bulan",
@@ -477,6 +590,14 @@ var ROADMAP_AMOUNT_LABELS = {
   targetLaptop: "Target laptop UT", targetUKT: "Target daftar + UKT UT"
 };
 function roadmapAmount(key) {
+  var t = sanitizeTransport(state);
+  if (key === "bensin") return t.bensin;
+  if (key === "tjTarif") return t.tjTarif;
+  if (key === "tjHari") return t.tjHari;
+  if (key === "tjBulanan") return tjMonthlyCost(t);
+  if (key === "hematTJ") return t.bensin - tjMonthlyCost(t);
+  if (key === "transportAktif") return transportActiveCost(t);
+  if (key === "pengeluaranPlan") return roadmapAmount("pengeluaranLain") + transportActiveCost(t);
   if (key === "danaAwal") return roadmapAmount("prorateXL") + roadmapAmount("sisaIServis");
   if (key === "saldoMulai") return roadmapAmount("danaAwal") - roadmapAmount("simC") - roadmapAmount("timbanganSF400");
   if (key === "surplusJan") return roadmapAmount("gajiXL") - roadmapAmount("pengeluaranPlan");
@@ -487,7 +608,12 @@ function roadmapAmount(key) {
   return isFinite(v) && v >= 0 ? Math.round(v) : 0;
 }
 function roadmapIsDerived(key) {
-  return key === "surplusJan" || key === "surplusFeb" || key === "surplusMar";
+  return key === "surplusJan" || key === "surplusFeb" || key === "surplusMar" ||
+    key === "pengeluaranPlan" || key === "tjBulanan" || key === "hematTJ" ||
+    key === "transportAktif";
+}
+function fmtRoadmapValue(key, value) {
+  return key === "tjHari" ? value + " hari" : rp(value);
 }
 /* Token nominal di teks roadmap: {konsep}, {±konsep}, {±konsep/bln}.
    Surplus tampil sebagai turunan (bukan tombol); nominal lain tombol
@@ -498,14 +624,14 @@ function roadmapTextHTML(text) {
     if (!m) return esc(part);
     var prefix = m[1] || "", key = m[2], suffix = m[3] || "";
     var label = ROADMAP_AMOUNT_LABELS[key] || key;
-    var shown = prefix + rp(roadmapAmount(key)) + suffix;
+    var shown = prefix + fmtRoadmapValue(key, roadmapAmount(key)) + suffix;
     if (roadmapIsDerived(key)) {
       return '<span class="rm-derived" data-rm-derived="' + key + '" title="' + esc(label) +
         ' — hasil hitung, tidak diedit langsung">' + esc(shown) + "</span>";
     }
     return '<button type="button" class="rm-amount" data-rm-amount="' + key +
       '" data-rm-prefix="' + esc(prefix) + '" data-rm-suffix="' + esc(suffix) +
-      '" aria-label="Edit nominal ' + esc(label) + ", saat ini " + esc(rp(roadmapAmount(key))) +
+      '" aria-label="Edit nominal ' + esc(label) + ", saat ini " + esc(fmtRoadmapValue(key, roadmapAmount(key))) +
       '. Ketuk untuk mengubah">' + esc(shown) + ' <span aria-hidden="true">✎</span></button>';
   }).join("");
 }
@@ -515,17 +641,28 @@ function roadmapFinanceConcept(kind, label) {
   if (kind === "income" && l.indexOf("gaji") >= 0 && l.indexOf("xl") >= 0) return "gajiXL";
   if (kind === "income" && l.indexOf("maxim") >= 0) return "maxim";
   if (kind === "expense" && l.indexOf("gym") >= 0) return "gym";
+  if (kind === "expense" && l.indexOf("bensin") >= 0) return "bensin";
   return null;
 }
 function roadmapTargetConcept(id) {
   return id === "hp" ? "targetHP" : id === "laptop" ? "targetLaptop" : id === "ukt" ? "targetUKT" : null;
 }
 function syncRoadmapFromFinance(key, value) {
+  if (key === "bensin") {
+    sanitizeTransport(state).bensin = Math.max(0, Math.round(Number(value) || 0));
+    syncTransportRow(state);
+    return;
+  }
   if (!key || !(key in ROADMAP_PLAN)) return;
   if (!state.roadmapAmounts || typeof state.roadmapAmounts !== "object") state.roadmapAmounts = {};
   state.roadmapAmounts[key] = Math.max(0, Math.round(Number(value) || 0));
 }
 function syncFinanceFromRoadmap(key, value) {
+  if (key === "bensin" || key === "tjTarif" || key === "tjHari") {
+    var rowT = syncTransportRow(state);
+    return "Baris " + (rowT ? rowT.label : "transport") + " di Keuangan ikut jadi " +
+      rp(transportActiveCost()) + "/bln — surplus & ETA terhitung ulang.";
+  }
   var rows = { gajiXL: ["income", "Gaji XL"], maxim: ["income", "Maxim"], gym: ["expense", "Gym"] };
   if (rows[key]) {
     var kind = rows[key][0];
@@ -555,6 +692,12 @@ function applyRoadmapAmount(key, value) {
     if (prorate < 0) return { ok: false, note: "Terlalu kecil: prorate XL akan negatif. Tidak disimpan." };
     state.roadmapAmounts.prorateXL = prorate;
     return { ok: true, note: "Prorate XL menyesuaikan jadi " + rp(prorate) + " agar hitungan dana awal & saldo mulai tetap klop." };
+  }
+  if (key === "bensin" || key === "tjTarif" || key === "tjHari") {
+    if (key === "tjHari" && value > 31)
+      return { ok: false, note: "Hari kerja maksimal 31 hari/bulan — tidak disimpan." };
+    sanitizeTransport(state)[key] = value;
+    return { ok: true, note: syncFinanceFromRoadmap(key, value) };
   }
   if (!(key in ROADMAP_PLAN)) return { ok: false, note: "Nominal tidak dikenal — tidak disimpan." };
   state.roadmapAmounts[key] = value;
@@ -586,10 +729,11 @@ function openRoadmapEditor(btn) {
   wrap.className = "rm-editor";
   wrap.setAttribute("data-rm-editor", key);
   wrap.innerHTML = '<span class="rm-editor-label">' + esc(label) + '</span>' +
-    '<span class="rm-editor-rp">Rp</span>' +
+    (key === "tjHari" ? "" : '<span class="rm-editor-rp">Rp</span>') +
     '<input type="text" inputmode="numeric" pattern="[0-9.]*" autocomplete="off" ' +
     'aria-label="Nominal baru ' + esc(label) + '" value="' +
     esc(roadmapAmount(key).toLocaleString("id-ID")) + '">' +
+    (key === "tjHari" ? '<span class="rm-editor-rp">hari</span>' : "") +
     '<button type="button" class="btn small primary" data-rm-save>Simpan</button>' +
     '<button type="button" class="btn small" data-rm-cancel>Batal</button>';
   btn.parentNode.replaceChild(wrap, btn);
@@ -605,7 +749,7 @@ function openRoadmapEditor(btn) {
   function commit() {
     var value = parseRoadmapInput(input.value);
     if (value === null) {
-      toast("Nominal kosong/tidak valid", "Edit " + label + " dibatalkan — nilai lama tetap " + rp(roadmapAmount(key)) + ".", "⚠️");
+      toast("Nominal kosong/tidak valid", "Edit " + label + " dibatalkan — nilai lama tetap " + fmtRoadmapValue(key, roadmapAmount(key)) + ".", "⚠️");
       renderRoadmap();
       return;
     }
@@ -613,7 +757,7 @@ function openRoadmapEditor(btn) {
     if (!res.ok) { toast("Tidak disimpan", res.note, "⚠️"); renderRoadmap(); return; }
     save(); /* cache offline + sinkron D1 */
     renderAll();
-    toast(label + " jadi " + rp(roadmapAmount(key)) + " ✎",
+    toast(label + " jadi " + fmtRoadmapValue(key, roadmapAmount(key)) + " ✎",
       "Berlaku di semua tempat nominal ini tampil di Roadmap. " + res.note, "🗺️");
   }
   wrap.querySelector("[data-rm-save]").onclick = commit;
@@ -634,12 +778,16 @@ function bindRoadmapAmounts() {
   });
   var reset = $("#roadmapResetAmounts");
   if (reset) reset.onclick = function () {
-    var has = state.roadmapAmounts && Object.keys(state.roadmapAmounts).length > 0;
+    var t = sanitizeTransport(state);
+    var transportEdited = t.mode !== "bensin" || t.bensin !== 300000 || t.tjTarif !== 5400 || t.tjHari !== 26;
+    var has = (state.roadmapAmounts && Object.keys(state.roadmapAmounts).length > 0) || transportEdited;
     if (!has) { toast("Sudah plan awal", "Nominal Roadmap masih persis rencana awal — belum ada editan.", "🗺️"); return; }
-    if (!confirm("Reset semua nominal Roadmap ke plan awal? Data Keuangan/target TIDAK ikut diubah — edit berikutnya di Roadmap/Keuangan akan menyinkronkan lagi.")) return;
+    if (!confirm("Reset semua nominal Roadmap ke plan awal (termasuk transport: mode Bensin Rp300.000, Trans Jogja Rp5.400 x 26 hari)? Baris transport di Keuangan ikut kembali ke plan awal; data Keuangan/target lain TIDAK diubah.")) return;
     state.roadmapAmounts = {};
+    state.transport = { mode: "bensin", bensin: 300000, tjTarif: 5400, tjHari: 26, rowId: t.rowId };
+    syncTransportRow(state);
     save(); renderAll();
-    toast("Nominal Roadmap kembali ke plan awal ↺", "Data Keuangan/target tidak diubah oleh reset ini.", "🗺️");
+    toast("Nominal Roadmap kembali ke plan awal ↺", "Transport kembali mode Bensin Rp300.000/bln; data Keuangan/target lain tidak diubah.", "🗺️");
   };
 }
 var ROADMAP = [
@@ -674,7 +822,8 @@ var ROADMAP = [
   { id: "2027-01", months: ["2027-01"], month: "Jan 2027", title: "HP Tercapai", icon: "📱",
     finance: [
       "Gaji XL penuh {±gajiXL} (mengeditnya ikut mengubah baris Gaji XL di Keuangan)",
-      "Pengeluaran plan dasar {±pengeluaranPlan/bln} (sebelum gym; ketuk untuk edit)",
+      "Pengeluaran plan dasar {±pengeluaranPlan/bln} — turunan pengeluaran lain {pengeluaranLain} + transport aktif {transportAktif/bln} (sebelum gym)",
+      "Transport: bensin {bensin/bln} vs Trans Jogja {tjTarif} PP/hari x {tjHari} = {tjBulanan/bln} — hemat {hematTJ/bln} kalau naik Trans Jogja (pilih mode & edit di kartu Transport di atas)",
       "Surplus {±surplusJan/bln} — turunan gaji XL − pengeluaran plan, tidak diedit langsung",
       "Target HP {±targetHP} tercapai (estimasi) — cek unit & COD di Jogja"
     ],
@@ -824,7 +973,93 @@ function roadmapListHTML(items) {
     return "<li>" + roadmapTextHTML(t) + "</li>";
   }).join("") + "</ul>";
 }
+
+/* ---------- Kartu Transport (Roadmap + Keuangan, state sama) ---------- */
+function transportCardHTML() {
+  var t = sanitizeTransport(state);
+  var tj = tjMonthlyCost(t), hemat = t.bensin - tj, aktif = transportActiveCost(t);
+  var hematText = hemat > 0
+    ? "hemat <b class='pos'>" + rp(hemat) + "/bln</b> kalau pakai Trans Jogja"
+    : hemat < 0
+      ? "Trans Jogja <b class='neg'>lebih mahal " + rp(-hemat) + "/bln</b> dari bensin pada angka ini"
+      : "biaya Trans Jogja dan bensin <b>sama persis</b> pada angka ini";
+  function modeBtn(mode, label) {
+    var on = t.mode === mode;
+    return '<button type="button" class="' + (on ? "on" : "") + '" data-transport-mode="' + mode +
+      '" aria-pressed="' + (on ? "true" : "false") + '">' + label + "</button>";
+  }
+  function numField(key, label, value, prefix, suffix) {
+    return '<div class="field"><label class="flabel">' + label + '</label>' +
+      '<div class="money-wrap">' + (prefix ? "<span>" + prefix + "</span>" : "") +
+      '<input type="number" inputmode="numeric" min="0" step="' + (key === "tjHari" ? "1" : "100") +
+      '" value="' + value + '" data-transport-input="' + key + '" aria-label="' + label + '"' +
+      (suffix ? ' class="has-suffix"' : "") + ">" +
+      (suffix ? '<span class="suffix">' + suffix + "</span>" : "") + "</div></div>";
+  }
+  return '<div class="card transport-card">' +
+    "<h3>🛵 Transport: Bensin vs Trans Jogja</h3>" +
+    '<p class="hint">Pilih mode aktif — biaya mode terpilih masuk baris pengeluaran di Keuangan, jadi <b>surplus &amp; ETA mengikuti mode ini</b>. Semua angka bisa diedit; hitungan di bawah bergerak sendiri.</p>' +
+    '<div class="seg mb" role="group" aria-label="Mode transport aktif">' +
+      modeBtn("bensin", "⛽ Bensin") + modeBtn("tj", "🚌 Trans Jogja") + "</div>" +
+    '<div class="transport-grid">' +
+      numField("bensin", "Bensin / bulan", t.bensin, "Rp", "") +
+      numField("tjTarif", "Tarif Trans Jogja PP / hari", t.tjTarif, "Rp", "") +
+      numField("tjHari", "Hari kerja / bulan", t.tjHari, "", "hari") +
+    "</div>" +
+    '<div class="note blue transport-calc">' +
+      "🚌 Trans Jogja: <b>" + rp(t.tjTarif) + " × " + t.tjHari + " hari = " + rp(tj) + "/bln</b> · " +
+      "⛽ Bensin: <b>" + rp(t.bensin) + "/bln</b><br>" +
+      "Selisih: " + hematText + ".<br>" +
+      "Mode aktif sekarang: <b>" + (t.mode === "tj" ? "🚌 Trans Jogja" : "⛽ Bensin") + " — " +
+      rp(aktif) + "/bln</b> (surplus sekarang " + rp(surplus()) + "/bln)." +
+    "</div>" +
+    '<p class="hint mt" style="margin-bottom:0"><b>Catatan jujur:</b> Trans Jogja lebih hemat, tapi terikat jadwal &amp; rute bus — waktu tempuh bisa lebih lama dan tidak selalu pas dengan jam berangkat/pulangmu. Bensin lebih fleksibel (berangkat kapan saja, rute bebas), tapi biayanya lebih besar. Pilih yang paling masuk akal buat ritme kerjamu.</p>' +
+    "</div>";
+}
+function renderTransportCards() {
+  var html = transportCardHTML();
+  ["#roadmapTransport", "#financeTransport"].forEach(function (sel) {
+    var box = $(sel);
+    if (box) box.innerHTML = html;
+  });
+  $$("[data-transport-mode]").forEach(function (btn) {
+    btn.onclick = function () {
+      var t = sanitizeTransport(state);
+      var mode = btn.getAttribute("data-transport-mode");
+      if (t.mode === mode) return;
+      t.mode = mode;
+      syncTransportRow(state);
+      save(); renderAll();
+      toast(mode === "tj" ? "Mode Trans Jogja aktif 🚌" : "Mode Bensin aktif ⛽",
+        "Transport " + rp(transportActiveCost()) + "/bln masuk pengeluaran — surplus sekarang " +
+        rp(surplus()) + "/bln, ETA terhitung ulang.", mode === "tj" ? "🚌" : "⛽");
+    };
+  });
+  $$("[data-transport-input]").forEach(function (inp) {
+    inp.onchange = function () {
+      var key = inp.getAttribute("data-transport-input");
+      var v = Math.round(num(inp.value));
+      if (!isFinite(v) || v < 0 || (key === "tjHari" && v > 31)) {
+        toast("Angka tidak valid", key === "tjHari"
+          ? "Hari kerja harus 0–31 hari/bulan — nilai lama tetap dipakai."
+          : "Nominal tidak boleh negatif — nilai lama tetap dipakai.", "⚠️");
+        renderAll();
+        return;
+      }
+      sanitizeTransport(state)[key] = v;
+      syncTransportRow(state);
+      save(); renderAll();
+      var t = sanitizeTransport(state);
+      toast("Transport diperbarui 🛵",
+        "Bensin " + rp(t.bensin) + "/bln · Trans Jogja " + rp(t.tjTarif) + " × " + t.tjHari +
+        " hari = " + rp(tjMonthlyCost(t)) + "/bln · mode aktif " + rp(transportActiveCost(t)) +
+        "/bln, surplus " + rp(surplus()) + "/bln.", "🛵");
+    };
+  });
+}
+
 function renderRoadmap() {
+  renderTransportCards();
   var box = $("#roadmapList");
   if (!box) return;
   if (!state.roadmap || typeof state.roadmap !== "object") state.roadmap = {};
@@ -931,9 +1166,20 @@ function recordRow(kind, id, btn) {
   if (!row) return;
   var amountInp = document.querySelector('[data-row-amount="' + key + '"]');
   var labelInp = document.querySelector('[data-row-label="' + key + '"]');
-  if (labelInp && labelInp.value.trim()) row.label = labelInp.value.trim();
+  var isTransport = isTransportRow(kind, row);
+  if (!isTransport && labelInp && labelInp.value.trim()) row.label = labelInp.value.trim();
   var amt = amountInp ? Math.max(0, num(amountInp.value)) : Math.max(0, Number(row.amount) || 0);
-  row.amount = amt;
+  if (isTransport) {
+    /* Baris transport = biaya mode aktif. Di mode bensin, nominal
+       yang diketik jadi nominal bensin; di mode Trans Jogja nominal
+       turunan tarif x hari, jadi yang dicatat biaya aktifnya. */
+    var tCatat = sanitizeTransport(state);
+    if (tCatat.mode === "bensin") tCatat.bensin = Math.round(amt);
+    syncTransportRow(state);
+    amt = row.amount;
+  } else {
+    row.amount = amt;
+  }
   if (!(amt > 0)) {
     save();
     if (amountInp) {
@@ -947,7 +1193,7 @@ function recordRow(kind, id, btn) {
     return;
   }
   lastCatatAt[key] = now;
-  syncRoadmapFromFinance(roadmapFinanceConcept(kind, row.label), amt);
+  if (!isTransport) syncRoadmapFromFinance(roadmapFinanceConcept(kind, row.label), amt);
   if (btn) btn.disabled = true;
   var isIn = kind === "income";
   state.transactions.push({
@@ -962,6 +1208,7 @@ function recordRow(kind, id, btn) {
     isIn ? "📥" : "📤");
 }
 function renderFinance() {
+  renderTransportCards();
   $("#saldoAwal").value = Number(state.saldoAwal) || 0;
   $("#finSaldo").textContent = rp(saldoNow());
   var s = surplus();
@@ -990,14 +1237,33 @@ function bindMoneyRows() {
     inp.onchange = function () {
       var p = inp.getAttribute("data-row-label").split(":");
       var row = state[p[0]].filter(function (r) { return r.id === p[1]; })[0];
-      if (row) { row.label = inp.value.trim() || row.label; save(); }
+      if (row && isTransportRow(p[0], row)) {
+        toast("Nama baris transport mengikuti mode 🛵",
+          "Ganti mode Bensin / Trans Jogja di kartu Transport — nama baris ini menyesuaikan sendiri.", "🛵");
+        renderAll();
+      } else if (row) { row.label = inp.value.trim() || row.label; save(); }
     };
   });
   $$("[data-row-amount]").forEach(function (inp) {
     inp.onchange = function () {
       var p = inp.getAttribute("data-row-amount").split(":");
       var row = state[p[0]].filter(function (r) { return r.id === p[1]; })[0];
-      if (row) {
+      if (row && isTransportRow(p[0], row)) {
+        var tEdit = sanitizeTransport(state);
+        if (tEdit.mode === "bensin") {
+          /* Edit bensin di Keuangan -> Roadmap & kartu Transport ikut. */
+          tEdit.bensin = Math.round(Math.max(0, num(inp.value)));
+          syncTransportRow(state);
+          save(); renderAll();
+          toast("Bensin jadi " + rp(tEdit.bensin) + "/bln ⛽",
+            "Roadmap & kartu Transport ikut berubah — surplus sekarang " + rp(surplus()) + "/bln.", "⛽");
+        } else {
+          toast("Biaya Trans Jogja hasil hitung 🚌",
+            rp(tEdit.tjTarif) + " × " + tEdit.tjHari + " hari = " + rp(tjMonthlyCost(tEdit)) +
+            "/bln. Edit tarif / hari kerja di kartu Transport, bukan nominal baris ini.", "🚌");
+          renderAll();
+        }
+      } else if (row) {
         row.amount = Math.max(0, num(inp.value));
         /* Edit nyata di Keuangan -> nominal Roadmap konsep sama ikut. */
         syncRoadmapFromFinance(roadmapFinanceConcept(p[0], row.label), row.amount);
@@ -1008,6 +1274,12 @@ function bindMoneyRows() {
   $$("[data-row-del]").forEach(function (btn) {
     btn.onclick = function () {
       var p = btn.getAttribute("data-row-del").split(":");
+      var rowDel = state[p[0]].filter(function (r) { return r.id === p[1]; })[0];
+      if (rowDel && isTransportRow(p[0], rowDel)) {
+        toast("Baris transport tidak bisa dihapus 🛵",
+          "Baris ini yang menggerakkan surplus/ETA dari mode Bensin / Trans Jogja. Mau Rp0? Edit nominal bensin / tarifnya jadi 0 di kartu Transport.", "🛵");
+        return;
+      }
       state[p[0]] = state[p[0]].filter(function (r) { return r.id !== p[1]; });
       save(); renderAll();
     };
@@ -2682,11 +2954,13 @@ function applyServerState(serverState) {
   var d = defaultState();
   var s = serverState && typeof serverState === "object" ? serverState : {};
   var catalogMigrated = applyCatalogV17(s); /* sebelum default diisi */
+  var transportMigrated = applyTransportV18(s); /* sebelum default diisi */
   for (var k in d) if (s[k] === undefined) s[k] = d[k];
   delete s.bahan;
   if (!s.roadmap || typeof s.roadmap !== "object" || Array.isArray(s.roadmap)) s.roadmap = {};
   sanitizeRoadmapAmounts(s);
-  if (catalogMigrated || applyHpBudgetV14(s) || applyLaptopBudgetV16(s)) syncPending = true; /* persist migrasi katalog/budget ke D1 */
+  sanitizeTransport(s); syncTransportRow(s);
+  if (catalogMigrated || transportMigrated || applyHpBudgetV14(s) || applyLaptopBudgetV16(s)) syncPending = true; /* persist migrasi katalog/budget/transport ke D1 */
   s.geminiKey = localKey; /* key tetap lokal perangkat ini */
   state = s;
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
@@ -2760,13 +3034,14 @@ function initData() {
       if (!data || typeof data !== "object" || !Array.isArray(data.targets))
         throw new Error("format tidak dikenal");
       var d = defaultState();
-      applyCatalogV17(data); /* sebelum default diisi */
+      applyCatalogV17(data); applyTransportV18(data); /* sebelum default diisi */
       for (var k in d) if (data[k] === undefined) data[k] = d[k];
       delete data.bahan; /* backup lama: bahan kini daftar statis */
       if (!data.gadgetPick) data.gadgetPick = defaultState().gadgetPick;
       if (!data.roadmap || typeof data.roadmap !== "object" || Array.isArray(data.roadmap)) data.roadmap = {};
       sanitizeRoadmapAmounts(data);
       applyHpBudgetV14(data); applyLaptopBudgetV16(data);
+      sanitizeTransport(data); syncTransportRow(data);
       state = data; ensureToday(); save(); renderAll(); /* save() = sinkron ke database */
       toast("Import berhasil ⬆️", "Data dari file cadangan sudah dimuat.", "🗄️");
     }).catch(function () {
@@ -2777,7 +3052,7 @@ function initData() {
   $("#resetBtn").onclick = function () {
     if (!confirm("Reset semua data ke 0? Transaksi, log makanan, berat, dan semua nominal akan dikosongkan — termasuk salinan di database. Export dulu bila perlu.")) return;
     state = defaultState(); save(); renderAll();
-    toast("Sudah di-reset ↺", "Semua data kembali ke 0. Isi nominalmu di tab Keuangan.", "🦕");
+    toast("Sudah di-reset ↺", "Semua data kembali ke 0 (target & nominal rencana transport bensin Rp300.000/bln tetap). Isi nominalmu di tab Keuangan.", "🦕");
   };
 }
 

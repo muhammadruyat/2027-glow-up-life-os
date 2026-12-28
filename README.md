@@ -44,7 +44,7 @@ config production + preview Pages project. Tidak ada secret di repo.
 | `index.html` + `style.css` + `app.js` | Aplikasi SPA (Chart.js via CDN opsional, ada fallback canvas) |
 | `manifest.webmanifest` | Manifest PWA |
 | `icon.svg` | Ikon aplikasi (SVG teks) |
-| `sw.js` | Service worker: cache shell v17, network-first, `/api/*` tidak pernah di-cache |
+| `sw.js` | Service worker: cache shell v18, network-first, `/api/*` tidak pernah di-cache |
 | `_worker.js` | Pages Functions tanpa login: `/api/health`, `GET/PUT /api/state` (satu state bersama di D1) |
 | `wrangler.jsonc` | Konfigurasi Pages + binding D1 `DB` |
 | `migrations/0001_init.sql` | Skema D1 lama (akun, tidak lagi dipakai sejak v9) |
@@ -58,10 +58,25 @@ config production + preview Pages project. Tidak ada secret di repo.
   untuk lewati, menghormati `prefers-reduced-motion`.
 - **Dashboard** — profil ringkas, kalori/protein/air hari ini, Misi Hari Ini,
   kartu ETA target, akses cepat Pusat Pengingat, export/import/reset data.
-- **Semua data mulai dari 0** — saldo, pemasukan, pengeluaran, budget target,
-  harga belanja, log transaksi/makanan/berat semuanya nol/kosong. Isi
-  nominalmu sendiri di tab Keuangan; resep, database nutrisi, panduan
-  latihan/skincare, dan jadwal pengingat tetap tersedia.
+- **Semua data mulai dari 0** — saldo, pemasukan, pengeluaran, harga belanja,
+  log transaksi/makanan/berat semuanya nol/kosong, kecuali nominal rencana
+  yang memang sudah ditetapkan: target HP Rp3jt / laptop Rp4,5jt dan transport
+  bensin Rp300.000/bln (v18). Isi nominalmu sendiri di tab Keuangan; resep,
+  database nutrisi, panduan latihan/skincare, dan jadwal pengingat tetap tersedia.
+- **Transport bensin vs Trans Jogja (v18)** — kartu Transport di tab Roadmap
+  **dan** Keuangan (satu sumber `state.transport`): mode aktif **Bensin**
+  (default Rp300.000/bln, naik dari Rp250.000) atau **Trans Jogja** (tarif
+  Rp5.400 pulang-pergi/hari × hari kerja default 26 = **Rp140.400/bln**, hemat
+  **Rp159.600/bln** dari bensin pada angka default). Tarif, hari kerja, dan
+  nominal bensin semuanya editable, hitungan selisih tampil transparan, dan
+  baris pengeluaran Bensin/Trans Jogja di Keuangan selalu = biaya mode aktif
+  sehingga surplus & ETA mengikuti mode terpilih. Di Roadmap, pengeluaran plan
+  dasar adalah turunan (pengeluaran lain Rp1.461.107 + transport aktif), jadi
+  surplus roadmap ikut bergerak saat mode/angka transport berubah. Catatan
+  jujur di UI: Trans Jogja hemat tapi terikat jadwal/rute & waktu tempuh;
+  bensin fleksibel tapi lebih mahal. Migrasi sekali jalan `transportV18`:
+  nilai bensin lama persis Rp0/Rp250.000 naik ke Rp300.000, editan bensin lain
+  dipertahankan, data keuangan lain tidak disentuh.
 - **Keuangan** — semua nominal inline-editable, surplus & ETA terhitung
   ulang real-time. Setiap baris pemasukan/pengeluaran punya tombol
   **＋ Catat / − Catat**: satu tap mencatat transaksi sebesar nominal
@@ -156,6 +171,8 @@ config production + preview Pages project. Tidak ada secret di repo.
   turunan (gaji [+Maxim] − pengeluaran plan [−gym]); dana awal/saldo
   mulai bisa diedit dengan prorate XL sebagai penyeimbang; anggaran
   skincare tahap 1/2 mulai Rp0 untuk diisi (belum ada nominal plan).
+  Sejak v18 nominal transport (bensin/tarif TJ/hari kerja) juga editable
+  inline di Roadmap dan sinkron dua arah dengan Keuangan.
 - **Database tanpa login (sejak v9)** — buka situs langsung masuk aplikasi;
   data utama satu state bersama di Cloudflare D1, dimuat saat dibuka dan
   disinkron debounce tiap `save()`. localStorage hanya cache offline +

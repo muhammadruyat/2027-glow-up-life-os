@@ -469,3 +469,13 @@ input[type=email]{width:100%;min-height:48px;padding:11px 14px;border-radius:14p
 
 /* ---------- v12: harga second Jogja di detail gadget ---------- */
 .gadget-price{margin:8px 0;padding:10px 12px;border:1px solid rgba(52,211,153,.4);border-radius:12px;background:rgba(52,211,153,.1);font-size:.9rem;line-height:1.55;overflow-wrap:anywhere}
+
+/* ---------- v18: kartu Transport bensin vs Trans Jogja ---------- */
+.transport-card{min-width:0;overflow-wrap:anywhere}
+.transport-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px;min-width:0}
+.transport-grid .field{margin-bottom:12px;min-width:0}
+.transport-grid .money-wrap input{width:100%;min-width:0}
+.money-wrap span.suffix{left:auto;right:12px}
+.transport-grid .money-wrap input.has-suffix{padding-left:13px;padding-right:52px}
+.transport-calc{line-height:1.65}
+.transport-card .seg button{min-width:0;overflow-wrap:anywhere}
