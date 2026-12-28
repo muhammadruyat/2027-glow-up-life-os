@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v18: transport bensin Rp300rb/bln vs Trans Jogja Rp5.400 PP/hari, mode aktif menggerakkan surplus/ETA; katalog gadget v17 tetap 16 HP + 13 laptop).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v19: pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -70,7 +70,8 @@ function defaultState() {
   return {
     saldoAwal: 0,
     income: [
-      { id: uid(), label: "Gaji XL", amount: 0 },
+      { id: "salary-kegiatan", label: "Insentif Kegiatan XL", amount: 2550000 },
+      { id: "salary-penjualan", label: "Insentif Penjualan XL (target)", amount: 565519 },
       { id: uid(), label: "Maxim", amount: 0 }
     ],
     expense: [
@@ -140,6 +141,8 @@ function defaultState() {
     catalogVersion: 17, /* katalog gadget v17: HP 16 + laptop 13 (migrasi sekali jalan) */
     transport: { mode: "bensin", bensin: 300000, tjTarif: 5400, tjHari: 26, rowId: "transport-bensin" },
     transportV18: true, /* bensin Rp300rb + opsi Trans Jogja sudah diterapkan (migrasi sekali jalan) */
+    salary: { kegiatan: 2550000, penjualan: 565519, penjualanAktif: true, kegiatanRowId: "salary-kegiatan", penjualanRowId: "salary-penjualan" },
+    salaryV19: true, /* pemasukan acuan kontrak XL sudah diterapkan (migrasi sekali jalan) */
     reminders: { pagi: true, siang: true, malam: true, eksfo: true },
     lastFired: {},
     geminiKey: ""
@@ -400,6 +403,100 @@ function applyTransportV18(s) {
   return true;
 }
 
+/* ---------- Pemasukan acuan kontrak v19 (satu sumber) ----------
+   state.salary: Insentif Kegiatan Rp2.550.000/bln (dibayar tgl 5
+   bulan berikutnya, prorata bila tidak full) + Insentif Penjualan
+   bila target tercapai 20% UMK Kota Jogja 2026 (Rp2.827.593 ->
+   ±Rp565.519, dibayar tgl 15 bulan berikutnya, TIDAK dijamin —
+   bisa dimatikan untuk skenario tanpa insentif penjualan).
+   Total rencana default Rp3.115.519/bln menggantikan asumsi lama
+   Rp3.175.387. Baris pemasukan Keuangan SELALU = komponen aktif,
+   jadi surplus & ETA mengikuti skenario terpilih + mode transport.
+   Nominal ini RENCANA proyeksi: saldo aktual tidak berubah sampai
+   pengguna tap Catat per komponen saat uang benar-benar cair.
+   BPJS (Ketenagakerjaan BPU Rp16.800 + Kesehatan Mandiri Kelas 2
+   Rp100.000 = Rp116.800) ditanggung perusahaan — info saja, bukan
+   pemasukan/pengeluaran. Kontrak 22 Des 2026-21 Mar 2027, 26 hari
+   kerja; Perpanjangan berpeluang bila target insentif tercapai selama 3 bulan pertama; Apr-Jun 2027 bergantung perpanjangan itu. */
+var SALARY_DEFAULT = { kegiatan: 2550000, penjualan: 565519, penjualanAktif: true };
+function sanitizeSalary(s) {
+  if (!s.salary || typeof s.salary !== "object" || Array.isArray(s.salary)) s.salary = {};
+  var t = s.salary, d = SALARY_DEFAULT;
+  ["kegiatan", "penjualan"].forEach(function (k) {
+    var v = Number(t[k]);
+    t[k] = isFinite(v) && v >= 0 ? Math.round(v) : d[k];
+  });
+  if (typeof t.penjualanAktif !== "boolean") t.penjualanAktif = d.penjualanAktif;
+  if (typeof t.kegiatanRowId !== "string") t.kegiatanRowId = "";
+  if (typeof t.penjualanRowId !== "string") t.penjualanRowId = "";
+  return t;
+}
+function salaryTotal(t) {
+  t = t || sanitizeSalary(state);
+  return t.kegiatan + (t.penjualanAktif ? t.penjualan : 0);
+}
+function salaryRowOf(s, which) {
+  if (!Array.isArray(s.income)) return null;
+  var t = (s.salary && typeof s.salary === "object") ? s.salary : {};
+  var id = which === "kegiatan" ? t.kegiatanRowId : t.penjualanRowId;
+  var byId = id ? s.income.filter(function (r) { return r.id === id; })[0] : null;
+  if (byId) return byId;
+  var re = which === "kegiatan" ? /insentif\s*kegiatan/i : /insentif\s*penjualan/i;
+  return s.income.filter(function (r) { return re.test(String(r.label || "")); })[0] || null;
+}
+function salaryRowKind(kind, row) {
+  if (kind !== "income" || !row) return null;
+  if (salaryRowOf(state, "kegiatan") === row) return "kegiatan";
+  if (salaryRowOf(state, "penjualan") === row) return "penjualan";
+  return null;
+}
+function syncSalaryRows(s) {
+  var t = sanitizeSalary(s);
+  if (!Array.isArray(s.income)) return null;
+  var keg = salaryRowOf(s, "kegiatan"), pen = salaryRowOf(s, "penjualan");
+  if (!keg) { keg = { id: t.kegiatanRowId || "salary-kegiatan", label: "", amount: 0 }; s.income.unshift(keg); }
+  if (!pen) {
+    pen = { id: t.penjualanRowId || "salary-penjualan", label: "", amount: 0 };
+    s.income.splice(s.income.indexOf(keg) + 1, 0, pen);
+  }
+  t.kegiatanRowId = keg.id; t.penjualanRowId = pen.id;
+  keg.label = "Insentif Kegiatan XL"; keg.amount = t.kegiatan;
+  pen.label = "Insentif Penjualan XL (target)";
+  pen.amount = t.penjualanAktif ? t.penjualan : 0;
+  return { kegiatan: keg, penjualan: pen };
+}
+/* Migrasi v19 (sekali jalan, flag salaryV19): asumsi gaji lama
+   Rp3.175.387 diganti komponen kontrak. Baris "Gaji XL" lama
+   (0 / Rp3.175.387 / override roadmap gajiXL lama) menjadi dua
+   baris komponen; editan gaji lain yang sudah diisi pengguna
+   dipertahankan sebagai totalnya (kegiatan = editan - penjualan
+   default, penjualan aktif) agar total rencana tidak berubah
+   diam-diam. Override roadmap gajiXL dibuang (kini turunan).
+   Saldo/transaksi/target/pengeluaran TIDAK disentuh. */
+function applySalaryV19(s) {
+  if (!s || typeof s !== "object" || s.salaryV19) return false;
+  s.salaryV19 = true;
+  var oldT = (s.salary && typeof s.salary === "object" && !Array.isArray(s.salary)) ? s.salary : null;
+  var gajiRow = Array.isArray(s.income) ? s.income.filter(function (r) {
+    return /gaji/i.test(String(r.label || "")) && /xl/i.test(String(r.label || ""));
+  })[0] : null;
+  var edited = null;
+  if (s.roadmapAmounts && isFinite(Number(s.roadmapAmounts.gajiXL))) edited = Number(s.roadmapAmounts.gajiXL);
+  else if (gajiRow && isFinite(Number(gajiRow.amount)) && Number(gajiRow.amount) > 0) edited = Number(gajiRow.amount);
+  var kegiatan = SALARY_DEFAULT.kegiatan, penjualan = SALARY_DEFAULT.penjualan, aktif = true;
+  if (oldT && isFinite(Number(oldT.kegiatan))) kegiatan = Math.max(0, Math.round(Number(oldT.kegiatan)));
+  if (oldT && isFinite(Number(oldT.penjualan))) penjualan = Math.max(0, Math.round(Number(oldT.penjualan)));
+  if (oldT && typeof oldT.penjualanAktif === "boolean") aktif = oldT.penjualanAktif;
+  if (!oldT && edited !== null && edited !== 0 && edited !== 3175387) {
+    kegiatan = Math.max(0, Math.round(edited) - penjualan);
+  }
+  s.salary = { kegiatan: kegiatan, penjualan: penjualan, penjualanAktif: aktif,
+    kegiatanRowId: gajiRow ? gajiRow.id : "salary-kegiatan", penjualanRowId: "salary-penjualan" };
+  if (s.roadmapAmounts && typeof s.roadmapAmounts === "object") delete s.roadmapAmounts.gajiXL;
+  syncSalaryRows(s);
+  return true;
+}
+
 var LS_KEY = "lifeos2027.v2"; /* kunci baru: data lama tidak dimuat, mulai dari 0 */
 var state = loadState();
 function loadState() {
@@ -407,7 +504,7 @@ function loadState() {
     var raw = localStorage.getItem(LS_KEY);
     if (!raw) return defaultState();
     var s = JSON.parse(raw), d = defaultState();
-    applyCatalogV17(s); applyTransportV18(s); /* sebelum default diisi, agar state lama terdeteksi */
+    applyCatalogV17(s); applyTransportV18(s); applySalaryV19(s); /* sebelum default diisi, agar state lama terdeteksi */
     for (var k in d) if (s[k] === undefined) s[k] = d[k];
     /* Migrasi v7: Kebutuhan Bahan kini daftar statis saja — buang state
        bahan lama (harga/edit/sinkron v6) agar tidak error & tidak dipakai. */
@@ -417,11 +514,12 @@ function loadState() {
     sanitizeRoadmapAmounts(s);
     applyHpBudgetV14(s); applyLaptopBudgetV16(s);
     sanitizeTransport(s); syncTransportRow(s);
+    sanitizeSalary(s); syncSalaryRows(s);
     if (!Array.isArray(s.targets) || !s.targets.length) s.targets = d.targets;
-    if ("bahan" in s) {
-      delete s.bahan;
-      try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch (e2) {}
-    }
+    if ("bahan" in s) delete s.bahan;
+    /* Persist hasil migrasi/default agar flag sekali jalan tercatat
+       dan migrasi tidak terulang di muatan berikutnya. */
+    try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch (e2) {}
     return s;
   } catch (e) { return defaultState(); }
 }
@@ -560,8 +658,12 @@ function renderDashboard() {
    pengeluaranLain Rp1.461.107 (= total plan lama Rp1.711.107 -
    bensin lama Rp250.000) + transport aktif dari state.transport
    (bensin Rp300.000 default, atau Trans Jogja tarif x hari).
-   Jadi surplus Jan default Rp3.175.387 - Rp1.761.107 = Rp1.414.280
-   di mode bensin, dan naik Rp159.600 di mode Trans Jogja default.
+   Pemasukan rencana acuan kontrak (v19): Insentif Kegiatan
+   Rp2.550.000 + Insentif Penjualan target ±Rp565.519 (bisa
+   dimatikan) = Rp3.115.519, menggantikan asumsi lama Rp3.175.387.
+   Jadi surplus Jan default Rp3.115.519 - Rp1.761.107 = Rp1.354.412
+   di mode bensin (tanpa insentif penjualan Rp788.893), dan naik
+   Rp159.600 di mode Trans Jogja default.
    Anggaran skincare tahap 1/2 sebelumnya tidak punya nominal plan,
    jadi mulai Rp0 untuk diisi pengguna (tidak dikarang).
    Reset nominal = hapus override (roadmap kembali plan awal) TANPA
@@ -569,14 +671,16 @@ function renderDashboard() {
    menyinkronkan lagi. Semua tersimpan di state/D1, tanpa login. */
 var ROADMAP_PLAN = {
   prorateXL: 759535, sisaIServis: 510000, simC: 250000, timbanganSF400: 35000,
-  gajiXL: 3175387, pengeluaranLain: 1461107, targetHP: 3000000,
+  pengeluaranLain: 1461107, targetHP: 3000000,
   maxim: 500000, topupMaxim: 50000, gym: 150000,
   skincare1: 0, skincare2: 0, targetLaptop: 4500000, targetUKT: 3200000
 };
 var ROADMAP_AMOUNT_LABELS = {
   danaAwal: "Dana awal", prorateXL: "Prorate XL", sisaIServis: "Sisa iServis",
   simC: "SIM C", timbanganSF400: "Timbangan SF-400", saldoMulai: "Saldo mulai",
-  gajiXL: "Gaji XL", pengeluaranLain: "Pengeluaran plan lain (di luar transport)",
+  gajiXL: "Total pemasukan XL rencana (turunan)",
+  insentifKegiatan: "Insentif Kegiatan XL per bulan",
+  insentifPenjualan: "Insentif Penjualan XL bila target tercapai (20% UMK)", pengeluaranLain: "Pengeluaran plan lain (di luar transport)",
   pengeluaranPlan: "Pengeluaran plan dasar (turunan)",
   bensin: "Bensin per bulan", tjTarif: "Tarif Trans Jogja pulang-pergi per hari",
   tjHari: "Hari kerja per bulan (Trans Jogja)",
@@ -590,6 +694,10 @@ var ROADMAP_AMOUNT_LABELS = {
   targetLaptop: "Target laptop UT", targetUKT: "Target daftar + UKT UT"
 };
 function roadmapAmount(key) {
+  var sal = sanitizeSalary(state);
+  if (key === "insentifKegiatan") return sal.kegiatan;
+  if (key === "insentifPenjualan") return sal.penjualanAktif ? sal.penjualan : 0;
+  if (key === "gajiXL") return salaryTotal(sal);
   var t = sanitizeTransport(state);
   if (key === "bensin") return t.bensin;
   if (key === "tjTarif") return t.tjTarif;
@@ -608,7 +716,7 @@ function roadmapAmount(key) {
   return isFinite(v) && v >= 0 ? Math.round(v) : 0;
 }
 function roadmapIsDerived(key) {
-  return key === "surplusJan" || key === "surplusFeb" || key === "surplusMar" ||
+  return key === "gajiXL" || key === "surplusJan" || key === "surplusFeb" || key === "surplusMar" ||
     key === "pengeluaranPlan" || key === "tjBulanan" || key === "hematTJ" ||
     key === "transportAktif";
 }
@@ -638,7 +746,8 @@ function roadmapTextHTML(text) {
 /* Konsep yang sama di Keuangan/target (sinkron dua arah saat edit). */
 function roadmapFinanceConcept(kind, label) {
   var l = String(label || "").toLowerCase();
-  if (kind === "income" && l.indexOf("gaji") >= 0 && l.indexOf("xl") >= 0) return "gajiXL";
+  if (kind === "income" && l.indexOf("insentif") >= 0 && l.indexOf("kegiatan") >= 0) return "insentifKegiatan";
+  if (kind === "income" && l.indexOf("insentif") >= 0 && l.indexOf("penjualan") >= 0) return "insentifPenjualan";
   if (kind === "income" && l.indexOf("maxim") >= 0) return "maxim";
   if (kind === "expense" && l.indexOf("gym") >= 0) return "gym";
   if (kind === "expense" && l.indexOf("bensin") >= 0) return "bensin";
@@ -648,6 +757,13 @@ function roadmapTargetConcept(id) {
   return id === "hp" ? "targetHP" : id === "laptop" ? "targetLaptop" : id === "ukt" ? "targetUKT" : null;
 }
 function syncRoadmapFromFinance(key, value) {
+  if (key === "insentifKegiatan" || key === "insentifPenjualan") {
+    var sal = sanitizeSalary(state);
+    if (key === "insentifKegiatan") sal.kegiatan = Math.max(0, Math.round(Number(value) || 0));
+    else { sal.penjualan = Math.max(0, Math.round(Number(value) || 0)); if (sal.penjualan > 0) sal.penjualanAktif = true; }
+    syncSalaryRows(state);
+    return;
+  }
   if (key === "bensin") {
     sanitizeTransport(state).bensin = Math.max(0, Math.round(Number(value) || 0));
     syncTransportRow(state);
@@ -658,12 +774,17 @@ function syncRoadmapFromFinance(key, value) {
   state.roadmapAmounts[key] = Math.max(0, Math.round(Number(value) || 0));
 }
 function syncFinanceFromRoadmap(key, value) {
+  if (key === "insentifKegiatan" || key === "insentifPenjualan") {
+    syncSalaryRows(state);
+    return "Baris komponen di Keuangan ikut berubah — total pemasukan rencana " +
+      rp(salaryTotal()) + "/bln, surplus & ETA terhitung ulang.";
+  }
   if (key === "bensin" || key === "tjTarif" || key === "tjHari") {
     var rowT = syncTransportRow(state);
     return "Baris " + (rowT ? rowT.label : "transport") + " di Keuangan ikut jadi " +
       rp(transportActiveCost()) + "/bln — surplus & ETA terhitung ulang.";
   }
-  var rows = { gajiXL: ["income", "Gaji XL"], maxim: ["income", "Maxim"], gym: ["expense", "Gym"] };
+  var rows = { maxim: ["income", "Maxim"], gym: ["expense", "Gym"] };
   if (rows[key]) {
     var kind = rows[key][0];
     var row = state[kind].filter(function (r) { return roadmapFinanceConcept(kind, r.label) === key; })[0];
@@ -692,6 +813,12 @@ function applyRoadmapAmount(key, value) {
     if (prorate < 0) return { ok: false, note: "Terlalu kecil: prorate XL akan negatif. Tidak disimpan." };
     state.roadmapAmounts.prorateXL = prorate;
     return { ok: true, note: "Prorate XL menyesuaikan jadi " + rp(prorate) + " agar hitungan dana awal & saldo mulai tetap klop." };
+  }
+  if (key === "insentifKegiatan" || key === "insentifPenjualan") {
+    var salEdit = sanitizeSalary(state);
+    if (key === "insentifKegiatan") salEdit.kegiatan = value;
+    else { salEdit.penjualan = value; if (value > 0) salEdit.penjualanAktif = true; }
+    return { ok: true, note: syncFinanceFromRoadmap(key, value) };
   }
   if (key === "bensin" || key === "tjTarif" || key === "tjHari") {
     if (key === "tjHari" && value > 31)
@@ -780,20 +907,25 @@ function bindRoadmapAmounts() {
   if (reset) reset.onclick = function () {
     var t = sanitizeTransport(state);
     var transportEdited = t.mode !== "bensin" || t.bensin !== 300000 || t.tjTarif !== 5400 || t.tjHari !== 26;
-    var has = (state.roadmapAmounts && Object.keys(state.roadmapAmounts).length > 0) || transportEdited;
+    var salR = sanitizeSalary(state);
+    var salaryEdited = salR.kegiatan !== 2550000 || salR.penjualan !== 565519 || !salR.penjualanAktif;
+    var has = (state.roadmapAmounts && Object.keys(state.roadmapAmounts).length > 0) || transportEdited || salaryEdited;
     if (!has) { toast("Sudah plan awal", "Nominal Roadmap masih persis rencana awal — belum ada editan.", "🗺️"); return; }
-    if (!confirm("Reset semua nominal Roadmap ke plan awal (termasuk transport: mode Bensin Rp300.000, Trans Jogja Rp5.400 x 26 hari)? Baris transport di Keuangan ikut kembali ke plan awal; data Keuangan/target lain TIDAK diubah.")) return;
+    if (!confirm("Reset semua nominal Roadmap ke plan awal (termasuk transport mode Bensin Rp300.000 / Trans Jogja Rp5.400 x 26 hari dan pemasukan kontrak Insentif Kegiatan Rp2.550.000 + Insentif Penjualan Rp565.519 aktif)? Baris transport & komponen pemasukan di Keuangan ikut kembali ke plan awal; saldo/transaksi/target lain TIDAK diubah.")) return;
     state.roadmapAmounts = {};
     state.transport = { mode: "bensin", bensin: 300000, tjTarif: 5400, tjHari: 26, rowId: t.rowId };
     syncTransportRow(state);
+    state.salary = { kegiatan: 2550000, penjualan: 565519, penjualanAktif: true,
+      kegiatanRowId: salR.kegiatanRowId, penjualanRowId: salR.penjualanRowId };
+    syncSalaryRows(state);
     save(); renderAll();
-    toast("Nominal Roadmap kembali ke plan awal ↺", "Transport kembali mode Bensin Rp300.000/bln; data Keuangan/target lain tidak diubah.", "🗺️");
+    toast("Nominal Roadmap kembali ke plan awal ↺", "Transport mode Bensin Rp300.000/bln, pemasukan kontrak Rp2.550.000 + Rp565.519 aktif; saldo/transaksi/target lain tidak diubah.", "🗺️");
   };
 }
 var ROADMAP = [
   { id: "2026-12", months: ["2026-12"], month: "Des 2026", title: "Fondasi", icon: "🌱",
     finance: [
-      "Dana awal {±danaAwal} (prorate XL {prorateXL} + sisa iServis {sisaIServis}) — ketuk nominal untuk edit; edit dana awal menyesuaikan prorate XL",
+      "Dana awal {±danaAwal} (estimasi prorata Insentif Kegiatan XL {±prorateXL} + sisa iServis {sisaIServis}) — kontrak mulai 22 Des 2026, 26 hari kerja; prorata cair tgl 5 Jan, nominal pastinya tergantung hari kegiatan & kehadiran, jadi ini estimasi editable, bukan janji. Ketuk nominal untuk edit; edit dana awal menyesuaikan prorata",
       "Keluar: SIM C {simC} + timbangan SF-400 {timbanganSF400}",
       "Saldo mulai {±saldoMulai} — fondasi target HP (dana awal − SIM C − timbangan; ketuk untuk edit, prorate XL menyesuaikan)"
     ],
@@ -821,11 +953,12 @@ var ROADMAP = [
     ] },
   { id: "2027-01", months: ["2027-01"], month: "Jan 2027", title: "HP Tercapai", icon: "📱",
     finance: [
-      "Gaji XL penuh {±gajiXL} (mengeditnya ikut mengubah baris Gaji XL di Keuangan)",
+      "Pemasukan XL acuan kontrak {±gajiXL/bln} = Insentif Kegiatan {insentifKegiatan} (cair tgl 5 bln berikutnya) + Insentif Penjualan target {insentifPenjualan} (20% UMK, cair tgl 15, hanya bila target tercapai — matikan di kartu Pemasukan di atas untuk skenario tanpa insentif penjualan). Mengedit komponen ikut mengubah barisnya di Keuangan",
       "Pengeluaran plan dasar {±pengeluaranPlan/bln} — turunan pengeluaran lain {pengeluaranLain} + transport aktif {transportAktif/bln} (sebelum gym)",
       "Transport: bensin {bensin/bln} vs Trans Jogja {tjTarif} PP/hari x {tjHari} = {tjBulanan/bln} — hemat {hematTJ/bln} kalau naik Trans Jogja (pilih mode & edit di kartu Transport di atas)",
-      "Surplus {±surplusJan/bln} — turunan gaji XL − pengeluaran plan, tidak diedit langsung",
-      "Target HP {±targetHP} tercapai (estimasi) — cek unit & COD di Jogja"
+      "Surplus {±surplusJan/bln} — turunan pemasukan XL rencana − pengeluaran plan, tidak diedit langsung",
+      "Target HP {±targetHP} tercapai (estimasi) — cek unit & COD di Jogja",
+      "Milestone kontrak 1/3: achieve target insentif Jan 2027 — modal peluang perpanjangan kontrak setelah 21 Mar 2027"
     ],
     diet: [
       "Bodyweight di kost 3×/minggu (push-up, squat, plank, dll)",
@@ -836,21 +969,24 @@ var ROADMAP = [
       "Eksfoliasi Rabu & Minggu malam saja"
     ],
     milestones: [
-      { icon: "📱", label: "HP {±targetHP} tercapai", big: true }
+      { icon: "📱", label: "HP {±targetHP} tercapai", big: true },
+      { icon: "🎯", label: "Achieve target insentif Jan (1/3)", big: false }
     ],
     checklist: [
-      "Gaji XL penuh masuk — catat pakai tombol Catat di Keuangan",
+      "Insentif Kegiatan cair tgl 5 & Insentif Penjualan tgl 15 (bila target tercapai) — catat per komponen pakai tombol Catat di Keuangan pas uangnya masuk",
       "Dana HP {±targetHP} terkumpul (cek ETA hidup di Keuangan)",
       "Bandingkan kandidat HP + pakai Checklist COD sebelum deal",
       "Bodyweight kost 3×/minggu jalan terus",
       "Diet 1.750 kkal / protein 115 g / air 3 L konsisten",
-      "Skincare tahap 1 tidak bolong, terutama sunscreen"
+      "Skincare tahap 1 tidak bolong, terutama sunscreen",
+      "Achieve target insentif bulan ini (1 dari 3 bulan penentu peluang perpanjang)"
     ] },
   { id: "2027-02", months: ["2027-02"], month: "Feb 2027", title: "Maxim + Nabung Laptop", icon: "🛵",
     finance: [
       "Mulai Maxim Date: tambahan {±maxim/bln} (top-up awal {topupMaxim}; mengedit Maxim ikut mengubah baris Maxim di Keuangan)",
-      "Surplus turunan {±surplusFeb/bln} (= gaji XL + Maxim − pengeluaran plan dasar) — alokasi beralih nabung laptop UT",
-      "Sunscreen makin wajib: kerja + ngojek = matahari terus"
+      "Surplus turunan {±surplusFeb/bln} (= pemasukan XL rencana + Maxim − pengeluaran plan dasar) — alokasi beralih nabung laptop UT",
+      "Sunscreen makin wajib: kerja + ngojek = matahari terus",
+      "Milestone kontrak 2/3: achieve target insentif Feb 2027 — jaga tren demi peluang perpanjangan"
     ],
     diet: [
       "Bodyweight kost 3×/minggu lanjut, naikkan repetisi bertahap",
@@ -863,19 +999,22 @@ var ROADMAP = [
     ],
     milestones: [
       { icon: "🛵", label: "Maxim mulai (+{±maxim/bln})", big: false },
-      { icon: "🧴", label: "Skincare tahap 2", big: false }
+      { icon: "🧴", label: "Skincare tahap 2", big: false },
+      { icon: "🎯", label: "Achieve target insentif Feb (2/3)", big: false }
     ],
     checklist: [
       "Daftar/aktifkan Maxim Date, top-up awal {topupMaxim}",
       "Catat pemasukan Maxim di Keuangan tiap cair",
       "Beli Cetaphil 500 ml + Elformula (tahap 2, anggaran {skincare2})",
       "Nabung laptop jalan — pantau ETA waterfall",
-      "Bodyweight 3×/minggu + diet konsisten"
+      "Bodyweight 3×/minggu + diet konsisten",
+      "Achieve target insentif bulan ini (2 dari 3 bulan penentu peluang perpanjang)"
     ] },
   { id: "2027-03", months: ["2027-03"], month: "Mar 2027", title: "Mulai Gym", icon: "🏋️",
     finance: [
       "Mulai gym {±gym/bln} (mengeditnya ikut mengubah pengeluaran Gym di Keuangan)",
-      "Surplus turunan {±surplusMar/bln} (= gaji XL + Maxim − pengeluaran plan dasar − gym), diarahkan ke laptop UT"
+      "Surplus turunan {±surplusMar/bln} (= pemasukan XL rencana + Maxim − pengeluaran plan dasar − gym), diarahkan ke laptop UT",
+      "Milestone kontrak 3/3: achieve target insentif Mar 2027 — kontrak berakhir 21 Mar 2027, peluang perpanjangan ditentukan pencapaian target 3 bulan ini"
     ],
     diet: [
       "Gym 3×/minggu: upper / lower / full body",
@@ -888,18 +1027,21 @@ var ROADMAP = [
     ],
     milestones: [
       { icon: "🏋️", label: "Gym dimulai (3×/minggu)", big: false },
-      { icon: "⚖️", label: "Berat turun konsisten", big: false }
+      { icon: "⚖️", label: "Berat turun konsisten", big: false },
+      { icon: "🎯", label: "Achieve target insentif Mar (3/3) → peluang perpanjang", big: true }
     ],
     checklist: [
       "Daftar gym ({±gym/bln}), catat di pengeluaran Keuangan",
       "Jadwal gym 3×/minggu: upper / lower / full body",
       "Teknik gerakan dasar benar dulu, beban naik bertahap",
       "Timbang badan tiap minggu — tren turun konsisten",
-      "Tabungan laptop tetap jalan di tengah biaya gym"
+      "Tabungan laptop tetap jalan di tengah biaya gym",
+      "Achieve target insentif bulan ini (3 dari 3) + tanyakan status perpanjangan kontrak sebelum 21 Mar 2027"
     ] },
   { id: "2027-04", months: ["2027-04"], month: "Apr 2027", title: "Laptop UT + Ultah 20", icon: "💻",
     finance: [
       "Target laptop UT {±targetLaptop} tercapai (estimasi)",
+      "Pemasukan Apr 2027 bergantung perpanjangan kontrak — peluangnya dari pencapaian target insentif Jan–Mar 2027; sesuaikan komponen di kartu Pemasukan begitu status kontrak jelas",
       "Bandingkan kandidat laptop + Checklist COD, utamakan RAM/SSD sehat",
       "Setelah laptop: alokasi beralih ke dana daftar + UKT UT"
     ],
@@ -926,6 +1068,7 @@ var ROADMAP = [
   { id: "2027-05-06", months: ["2027-05", "2027-06"], month: "Mei–Jun 2027", title: "Daftar UT", icon: "🎓",
     finance: [
       "Dana daftar + UKT semester 1 UT {±targetUKT} tercapai (estimasi Jun)",
+      "Pemasukan Mei–Jun 2027 bergantung perpanjangan kontrak (peluang dari achieve target insentif 3 bulan pertama) — sesuaikan nominal komponen di kartu Pemasukan bila kontrak berubah",
       "Daftar UT + registrasi mata kuliah semester 1",
       "Siapkan dokumen: ijazah, KTP, KK, pas foto (scan digitalnya)"
     ],
@@ -1058,7 +1201,80 @@ function renderTransportCards() {
   });
 }
 
+/* ---------- Kartu Pemasukan acuan kontrak (Roadmap + Keuangan) ---------- */
+function salaryCardHTML() {
+  var sal = sanitizeSalary(state);
+  var total = salaryTotal(sal), tanpa = sal.kegiatan;
+  function numField(key, label, value) {
+    return '<div class="field"><label class="flabel">' + label + '</label>' +
+      '<div class="money-wrap"><span>Rp</span>' +
+      '<input type="number" inputmode="numeric" min="0" step="1000" value="' + value +
+      '" data-salary-input="' + key + '" aria-label="' + label + '"></div></div>';
+  }
+  return '<div class="card transport-card">' +
+    "<h3>💼 Pemasukan XL — acuan kontrak</h3>" +
+    '<p class="hint">Kontrak kemitraan <b>22 Des 2026 – 21 Mar 2027</b>, Out Store Promotor Yogyakarta, <b>26 hari kerja</b>/bulan (sinkron dengan default hari Trans Jogja), libur 1 hari/minggu selain Sabtu/Minggu, 8 jam/hari fleksibel. Nominal di bawah = <b>rencana proyeksi</b> untuk surplus &amp; ETA — saldo aktual baru berubah saat kamu tap <b>Catat</b> per komponen pas uangnya cair. Insentif program/TURS ada tapi nominalnya tidak tetap, jadi <b>tidak dihitung</b> di rencana.</p>' +
+    '<div class="seg mb" role="group" aria-label="Skenario insentif penjualan">' +
+      '<button type="button" class="' + (sal.penjualanAktif ? "on" : "") + '" data-salary-skenario="dengan" aria-pressed="' + (sal.penjualanAktif ? "true" : "false") + '">🎯 Dengan insentif penjualan</button>' +
+      '<button type="button" class="' + (!sal.penjualanAktif ? "on" : "") + '" data-salary-skenario="tanpa" aria-pressed="' + (!sal.penjualanAktif ? "true" : "false") + '">🛡️ Tanpa insentif penjualan</button>' +
+    "</div>" +
+    '<div class="transport-grid">' +
+      numField("kegiatan", "Insentif Kegiatan / bulan (cair tgl 5)", sal.kegiatan) +
+      numField("penjualan", "Insentif Penjualan bila target (cair tgl 15)", sal.penjualan) +
+    "</div>" +
+    '<div class="note blue transport-calc">' +
+      "Insentif Kegiatan: <b>" + rp(sal.kegiatan) + "/bln</b> (prorata bila tidak full; ketidakhadiran selain sakit dokter dipotong 1/jumlah hari kegiatan) · " +
+      "Insentif Penjualan: <b>" + (sal.penjualanAktif ? rp(sal.penjualan) + "/bln" : "dimatikan (skenario aman)") + "</b> = 20% UMK Kota Jogja 2026 (Rp2.827.593), hanya bila target tercapai.<br>" +
+      "Total pemasukan rencana: <b>" + rp(total) + "/bln</b>" +
+      (sal.penjualanAktif ? " · skenario tanpa insentif penjualan: <b>" + rp(tanpa) + "/bln</b>" : " · kalau target tercapai totalnya <b>" + rp(sal.kegiatan + sal.penjualan) + "/bln</b>") +
+      " (surplus sekarang " + rp(surplus()) + "/bln, mengikuti skenario ini + mode transport)." +
+    "</div>" +
+    '<p class="hint mt" style="margin-bottom:0"><b>BPJS ditanggung perusahaan:</b> Ketenagakerjaan BPU Rp16.800 + Kesehatan Mandiri Kelas 2 Rp100.000 = <b>Rp116.800/bln</b> — info saja, bukan pemasukan/pengeluaranmu. <b>Catatan jujur:</b> insentif bisa berubah mengikuti kebijakan mitra, Kalau target insentif tercapai selama 3 bulan kontrak pertama (22 Des 2026–21 Mar 2027), ada <b>peluang perpanjangan kontrak</b> — jadi achieve target tiap bulan Jan–Mar 2027 adalah milestone-nya; Roadmap Apr–Jun 2027 bergantung perpanjangan itu.</p>' +
+    "</div>";
+}
+function renderSalaryCards() {
+  var html = salaryCardHTML();
+  ["#roadmapSalary", "#financeSalary"].forEach(function (sel) {
+    var box = $(sel);
+    if (box) box.innerHTML = html;
+  });
+  $$("[data-salary-skenario]").forEach(function (btn) {
+    btn.onclick = function () {
+      var sal = sanitizeSalary(state);
+      var aktif = btn.getAttribute("data-salary-skenario") === "dengan";
+      if (sal.penjualanAktif === aktif) return;
+      sal.penjualanAktif = aktif;
+      syncSalaryRows(state);
+      save(); renderAll();
+      toast(aktif ? "Skenario dengan insentif penjualan 🎯" : "Skenario aman tanpa insentif penjualan 🛡️",
+        "Total pemasukan rencana " + rp(salaryTotal()) + "/bln — surplus sekarang " +
+        rp(surplus()) + "/bln, ETA terhitung ulang.", aktif ? "🎯" : "🛡️");
+    };
+  });
+  $$("[data-salary-input]").forEach(function (inp) {
+    inp.onchange = function () {
+      var key = inp.getAttribute("data-salary-input");
+      var v = Math.round(num(inp.value));
+      if (!isFinite(v) || v < 0) {
+        toast("Angka tidak valid", "Nominal tidak boleh negatif — nilai lama tetap dipakai.", "⚠️");
+        renderAll();
+        return;
+      }
+      var sal = sanitizeSalary(state);
+      sal[key] = v;
+      if (key === "penjualan" && v > 0) sal.penjualanAktif = true;
+      syncSalaryRows(state);
+      save(); renderAll();
+      toast("Pemasukan rencana diperbarui 💼",
+        "Kegiatan " + rp(sal.kegiatan) + " + Penjualan " +
+        (sal.penjualanAktif ? rp(sal.penjualan) : "dimatikan") + " = " + rp(salaryTotal()) +
+        "/bln, surplus " + rp(surplus()) + "/bln.", "💼");
+    };
+  });
+}
+
 function renderRoadmap() {
+  renderSalaryCards();
   renderTransportCards();
   var box = $("#roadmapList");
   if (!box) return;
@@ -1167,7 +1383,8 @@ function recordRow(kind, id, btn) {
   var amountInp = document.querySelector('[data-row-amount="' + key + '"]');
   var labelInp = document.querySelector('[data-row-label="' + key + '"]');
   var isTransport = isTransportRow(kind, row);
-  if (!isTransport && labelInp && labelInp.value.trim()) row.label = labelInp.value.trim();
+  var salaryKind = salaryRowKind(kind, row);
+  if (!isTransport && !salaryKind && labelInp && labelInp.value.trim()) row.label = labelInp.value.trim();
   var amt = amountInp ? Math.max(0, num(amountInp.value)) : Math.max(0, Number(row.amount) || 0);
   if (isTransport) {
     /* Baris transport = biaya mode aktif. Di mode bensin, nominal
@@ -1176,6 +1393,15 @@ function recordRow(kind, id, btn) {
     var tCatat = sanitizeTransport(state);
     if (tCatat.mode === "bensin") tCatat.bensin = Math.round(amt);
     syncTransportRow(state);
+    amt = row.amount;
+  } else if (salaryKind) {
+    /* Catat per komponen: nominal diketik = komponen rencana terbaru;
+       yang dicatat nominal komponen itu (penjualan dimatikan = Rp0,
+       tidak dicatat). */
+    var salCatat = sanitizeSalary(state);
+    salCatat[salaryKind] = Math.round(amt);
+    if (salaryKind === "penjualan" && amt > 0) salCatat.penjualanAktif = true;
+    syncSalaryRows(state);
     amt = row.amount;
   } else {
     row.amount = amt;
@@ -1193,7 +1419,7 @@ function recordRow(kind, id, btn) {
     return;
   }
   lastCatatAt[key] = now;
-  if (!isTransport) syncRoadmapFromFinance(roadmapFinanceConcept(kind, row.label), amt);
+  if (!isTransport && !salaryKind) syncRoadmapFromFinance(roadmapFinanceConcept(kind, row.label), amt);
   if (btn) btn.disabled = true;
   var isIn = kind === "income";
   state.transactions.push({
@@ -1208,6 +1434,7 @@ function recordRow(kind, id, btn) {
     isIn ? "📥" : "📤");
 }
 function renderFinance() {
+  renderSalaryCards();
   renderTransportCards();
   $("#saldoAwal").value = Number(state.saldoAwal) || 0;
   $("#finSaldo").textContent = rp(saldoNow());
@@ -1237,7 +1464,11 @@ function bindMoneyRows() {
     inp.onchange = function () {
       var p = inp.getAttribute("data-row-label").split(":");
       var row = state[p[0]].filter(function (r) { return r.id === p[1]; })[0];
-      if (row && isTransportRow(p[0], row)) {
+      if (row && salaryRowKind(p[0], row)) {
+        toast("Nama baris komponen kontrak tetap 💼",
+          "Baris Insentif Kegiatan / Penjualan XL mengikuti kartu Pemasukan acuan kontrak.", "💼");
+        renderAll();
+      } else if (row && isTransportRow(p[0], row)) {
         toast("Nama baris transport mengikuti mode 🛵",
           "Ganti mode Bensin / Trans Jogja di kartu Transport — nama baris ini menyesuaikan sendiri.", "🛵");
         renderAll();
@@ -1248,7 +1479,16 @@ function bindMoneyRows() {
     inp.onchange = function () {
       var p = inp.getAttribute("data-row-amount").split(":");
       var row = state[p[0]].filter(function (r) { return r.id === p[1]; })[0];
-      if (row && isTransportRow(p[0], row)) {
+      var salKindEdit = row ? salaryRowKind(p[0], row) : null;
+      if (row && salKindEdit) {
+        var salEdit2 = sanitizeSalary(state);
+        salEdit2[salKindEdit] = Math.round(Math.max(0, num(inp.value)));
+        if (salKindEdit === "penjualan" && salEdit2.penjualan > 0) salEdit2.penjualanAktif = true;
+        syncSalaryRows(state);
+        save(); renderAll();
+        toast("Komponen pemasukan diperbarui 💼",
+          "Total rencana " + rp(salaryTotal()) + "/bln — Roadmap & kartu Pemasukan ikut berubah, surplus sekarang " + rp(surplus()) + "/bln.", "💼");
+      } else if (row && isTransportRow(p[0], row)) {
         var tEdit = sanitizeTransport(state);
         if (tEdit.mode === "bensin") {
           /* Edit bensin di Keuangan -> Roadmap & kartu Transport ikut. */
@@ -1275,6 +1515,11 @@ function bindMoneyRows() {
     btn.onclick = function () {
       var p = btn.getAttribute("data-row-del").split(":");
       var rowDel = state[p[0]].filter(function (r) { return r.id === p[1]; })[0];
+      if (rowDel && salaryRowKind(p[0], rowDel)) {
+        toast("Baris komponen kontrak tidak bisa dihapus 💼",
+          "Baris ini menggerakkan surplus/ETA dari acuan kontrak. Mau skenario aman? Matikan insentif penjualan di kartu Pemasukan, atau edit nominalnya jadi 0.", "💼");
+        return;
+      }
       if (rowDel && isTransportRow(p[0], rowDel)) {
         toast("Baris transport tidak bisa dihapus 🛵",
           "Baris ini yang menggerakkan surplus/ETA dari mode Bensin / Trans Jogja. Mau Rp0? Edit nominal bensin / tarifnya jadi 0 di kartu Transport.", "🛵");

@@ -44,7 +44,7 @@ config production + preview Pages project. Tidak ada secret di repo.
 | `index.html` + `style.css` + `app.js` | Aplikasi SPA (Chart.js via CDN opsional, ada fallback canvas) |
 | `manifest.webmanifest` | Manifest PWA |
 | `icon.svg` | Ikon aplikasi (SVG teks) |
-| `sw.js` | Service worker: cache shell v18, network-first, `/api/*` tidak pernah di-cache |
+| `sw.js` | Service worker: cache shell v19, network-first, `/api/*` tidak pernah di-cache |
 | `_worker.js` | Pages Functions tanpa login: `/api/health`, `GET/PUT /api/state` (satu state bersama di D1) |
 | `wrangler.jsonc` | Konfigurasi Pages + binding D1 `DB` |
 | `migrations/0001_init.sql` | Skema D1 lama (akun, tidak lagi dipakai sejak v9) |
@@ -61,7 +61,8 @@ config production + preview Pages project. Tidak ada secret di repo.
 - **Semua data mulai dari 0** — saldo, pemasukan, pengeluaran, harga belanja,
   log transaksi/makanan/berat semuanya nol/kosong, kecuali nominal rencana
   yang memang sudah ditetapkan: target HP Rp3jt / laptop Rp4,5jt dan transport
-  bensin Rp300.000/bln (v18). Isi nominalmu sendiri di tab Keuangan; resep,
+  bensin Rp300.000/bln (v18) dan komponen pemasukan rencana acuan kontrak
+  XL (v19, di bawah). Isi nominalmu sendiri di tab Keuangan; resep,
   database nutrisi, panduan latihan/skincare, dan jadwal pengingat tetap tersedia.
 - **Transport bensin vs Trans Jogja (v18)** — kartu Transport di tab Roadmap
   **dan** Keuangan (satu sumber `state.transport`): mode aktif **Bensin**
@@ -77,6 +78,22 @@ config production + preview Pages project. Tidak ada secret di repo.
   bensin fleksibel tapi lebih mahal. Migrasi sekali jalan `transportV18`:
   nilai bensin lama persis Rp0/Rp250.000 naik ke Rp300.000, editan bensin lain
   dipertahankan, data keuangan lain tidak disentuh.
+- **Pemasukan XL acuan kontrak (v19)** — kartu Pemasukan di Roadmap **dan**
+  Keuangan (satu sumber `state.salary`): kontrak kemitraan 22 Des 2026–
+  21 Mar 2027, 26 hari kerja. Komponen editable terpisah: **Insentif
+  Kegiatan Rp2.550.000/bln** (cair tgl 5 bulan berikutnya, prorata bila
+  tidak full) + **Insentif Penjualan ±Rp565.519/bln** bila target tercapai
+  (20% UMK Kota Jogja 2026 Rp2.827.593, cair tgl 15) = total rencana
+  **Rp3.115.519/bln**, menggantikan asumsi lama Rp3.175.387. Toggle
+  skenario **dengan/tanpa insentif penjualan** (tidak dijamin) menggerakkan
+  baris pemasukan Keuangan, surplus Roadmap/Keuangan, dan ETA bersama mode
+  transport; surplus Jan default Rp1.354.412 (bensin, dengan penjualan)
+  vs Rp788.893 (tanpa). BPJS Rp116.800/bln ditanggung perusahaan (info
+  saja). Achieve target insentif Jan–Mar 2027 = milestone peluang
+  perpanjangan kontrak; Apr–Jun bergantung perpanjangan itu. Nominal =
+  rencana proyeksi: saldo aktual tetap 0 sampai **Catat** per komponen
+  ditekan saat uang cair. Migrasi sekali jalan `salaryV19` tidak menimpa
+  editan sesudahnya.
 - **Keuangan** — semua nominal inline-editable, surplus & ETA terhitung
   ulang real-time. Setiap baris pemasukan/pengeluaran punya tombol
   **＋ Catat / − Catat**: satu tap mencatat transaksi sebesar nominal

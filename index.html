@@ -10,7 +10,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 <div id="splash" role="status" aria-label="Memuat 2027 Glow-Up dan Life OS">
@@ -175,15 +175,16 @@ setTimeout(hide,1500);})();
       </div>
 
       <div class="note blue mb">
-        <b>Catatan jujur:</b> tanggal &amp; nominal di roadmap ini adalah <b>estimasi hitungan rencana awal</b>, bukan janji. <b>Membuka roadmap tidak mengubah data keuanganmu</b> (tetap apa adanya, mulai dari 0) — sinkronisasi hanya terjadi saat kamu <b>benar-benar mengedit</b>: mengedit gaji XL / Maxim / gym / transport / target HP-laptop-UKT di roadmap ikut mengubah nilai terkait di tab <b>Keuangan</b>, dan mengeditnya di Keuangan ikut mengubah roadmap. <b>Surplus adalah hasil hitung</b> (gaji [+ Maxim] − pengeluaran plan [− gym]) jadi tidak diedit langsung; edit komponennya, surplus bergerak sendiri. Pengeluaran plan sendiri turunan: pengeluaran lain + <b>transport aktif</b> (bensin <b>Rp300.000/bln</b>, atau Trans Jogja <b>Rp5.400 pulang-pergi/hari × hari kerja</b> — atur mode &amp; angkanya di kartu Transport di bawah). Dana awal &amp; saldo mulai bisa diedit — prorate XL menyesuaikan agar hitungannya tetap klop. Anggaran skincare tahap 1/2 belum punya nominal plan awal (mulai Rp0) — ketuk untuk mengisinya. Kalau realita bergeser, sesuaikan langkahnya, bukan menyerah. 💪
+        <b>Catatan jujur:</b> tanggal &amp; nominal di roadmap ini adalah <b>estimasi hitungan rencana awal</b>, bukan janji. <b>Membuka roadmap tidak mengubah data keuanganmu</b> (tetap apa adanya, mulai dari 0) — sinkronisasi hanya terjadi saat kamu <b>benar-benar mengedit</b>: mengedit komponen pemasukan XL / Maxim / gym / transport / target HP-laptop-UKT di roadmap ikut mengubah nilai terkait di tab <b>Keuangan</b>, dan mengeditnya di Keuangan ikut mengubah roadmap. <b>Surplus adalah hasil hitung</b> (pemasukan XL rencana [+ Maxim] − pengeluaran plan [− gym]) jadi tidak diedit langsung; edit komponennya, surplus bergerak sendiri. Pengeluaran plan sendiri turunan: pengeluaran lain + <b>transport aktif</b> (bensin <b>Rp300.000/bln</b>, atau Trans Jogja <b>Rp5.400 pulang-pergi/hari × hari kerja</b> — atur mode &amp; angkanya di kartu Transport di bawah). Dana awal &amp; saldo mulai bisa diedit — prorate XL menyesuaikan agar hitungannya tetap klop. Anggaran skincare tahap 1/2 belum punya nominal plan awal (mulai Rp0) — ketuk untuk mengisinya. Kalau realita bergeser, sesuaikan langkahnya, bukan menyerah. 💪
       </div>
 
+      <div id="roadmapSalary" class="mb"></div>
       <div id="roadmapTransport" class="mb"></div>
 
       <div class="btnrow mb">
         <button type="button" class="btn" id="roadmapResetAmounts">↺ Reset nominal Roadmap ke plan awal</button>
       </div>
-      <p class="hint mb">Reset mengembalikan nominal roadmap (termasuk transport: mode Bensin Rp300.000, Trans Jogja Rp5.400 × 26 hari) ke rencana awal — baris transport di Keuangan ikut kembali, data Keuangan/target lain tidak diubah.</p>
+      <p class="hint mb">Reset mengembalikan nominal roadmap (termasuk transport mode Bensin Rp300.000 / Trans Jogja Rp5.400 × 26 hari dan pemasukan kontrak Insentif Kegiatan Rp2.550.000 + Insentif Penjualan Rp565.519 aktif) ke rencana awal — baris terkait di Keuangan ikut kembali, saldo/transaksi/target lain tidak diubah.</p>
 
       <div class="roadmap-wrap">
         <div class="roadmap-head" aria-hidden="true">
@@ -204,6 +205,7 @@ setTimeout(hide,1500);})();
       <h2>Keuangan</h2>
       <p class="lead">Semua nominal bisa diedit langsung — surplus &amp; ETA target terhitung ulang seketika dan tersimpan otomatis. Uang beneran masuk/keluar? Tap tombol <b>Catat</b> di barisnya, saldo langsung berubah.</p>
 
+      <div id="financeSalary" class="mb"></div>
       <div id="financeTransport" class="mb"></div>
 
       <div class="grid c2">
@@ -571,7 +573,7 @@ setTimeout(hide,1500);})();
 
 <div id="toasts" aria-live="polite"></div>
 
-<script src="app.js?v=18" defer></script>
+<script src="app.js?v=19" defer></script>
 
 
 
