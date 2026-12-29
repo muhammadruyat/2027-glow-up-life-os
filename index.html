@@ -10,7 +10,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 <div id="splash" role="status" aria-label="Memuat 2027 Glow-Up dan Life OS">
@@ -180,6 +180,7 @@ setTimeout(hide,1500);})();
 
       <div id="roadmapSalary" class="mb"></div>
       <div id="roadmapTransport" class="mb"></div>
+      <div id="roadmapMeal" class="mb"></div>
       <div id="roadmapDreamMotor" class="mb"></div>
 
       <div class="btnrow mb">
@@ -208,6 +209,7 @@ setTimeout(hide,1500);})();
 
       <div id="financeSalary" class="mb"></div>
       <div id="financeTransport" class="mb"></div>
+      <div id="financeMeal" class="mb"></div>
 
       <div class="grid c2">
         <div class="card">
@@ -339,9 +341,10 @@ setTimeout(hide,1500);})();
         <div id="foodLog"><p class="muted small">Belum ada makanan tercatat hari ini.</p></div>
       </div>
 
+      <div id="dietMeal" class="mt"></div>
       <div class="card mt">
         <h3>🧺 Kebutuhan Bahan</h3>
-        <p class="hint">Daftar bahan untuk menu resep di bawah — jumlah <b>per minggu</b>, dan <b>sebulan = 4× mingguan</b>. Habis belanja, catat total pengeluarannya manual di tab <b>Keuangan</b> (Quick Transaction “－ Pengeluaran”, atau tombol <b>− Catat</b> di baris Makan / belanja bahan).</p>
+        <p class="hint">Daftar bahan tier seimbang (ayam fillet, telur, tempe, ikan, beras, sayur, pisang) untuk menu resep di bawah — jumlah <b>per minggu</b>, dan <b>sebulan = 4× mingguan</b>. Habis belanja, catat total pengeluarannya manual di tab <b>Keuangan</b> (Quick Transaction “－ Pengeluaran”, atau tombol <b>− Catat</b> di baris Makan / belanja bahan).</p>
         <div class="seg mb" role="group" aria-label="Tampilan kebutuhan bahan" id="bahanViewSeg">
           <button type="button" data-bahan-view="1" class="on">Minggu 1</button>
           <button type="button" data-bahan-view="2">Minggu 2</button>
@@ -594,7 +597,7 @@ setTimeout(hide,1500);})();
 
 <div id="toasts" aria-live="polite"></div>
 
-<script src="app.js?v=26" defer></script>
+<script src="app.js?v=28" defer></script>
 
 
 

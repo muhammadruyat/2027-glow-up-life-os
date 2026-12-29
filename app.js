@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v26: skenario agresif April; v25: checkpoint ultah 26 Apr + gap; v24: tenggat milestone Juli 2027; v23: milestone pribadi + kartu motor impian vs realistis; v22: tambah Ninja 250 (karbu/FI/SL Mono) + Yamaha R25 dicek 29 Des 2026, semua jauh di atas budget Rp8jt; v21: motor manual khusus kerja, Maxim tetap Scoopy karbu 2011; v20 target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v28: target ketiga tabungan apartemen 1 bulan Juni/Juli; v27: pengeluaran aktual kost Rp600rb + rombak makan 3 tier (hemat Rp650rb/seimbang Rp800rb/nyaman Rp950rb, estimasi Jogja); v26: skenario agresif April; v25: checkpoint ultah 26 Apr + gap; v24: tenggat milestone Juli 2027; v23: milestone pribadi + kartu motor impian vs realistis; v22: tambah Ninja 250 (karbu/FI/SL Mono) + Yamaha R25 dicek 29 Des 2026, semua jauh di atas budget Rp8jt; v21: motor manual khusus kerja, Maxim tetap Scoopy karbu 2011; v20 target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -75,17 +75,18 @@ function defaultState() {
       { id: uid(), label: "Maxim", amount: 0 }
     ],
     expense: [
-      { id: uid(), label: "Kost", amount: 0 },
-      { id: uid(), label: "Makan / belanja bahan", amount: 0 },
+      { id: "expense-kost", label: "Kost", amount: 600000 },
+      { id: "expense-makan", label: "Makan / belanja bahan", amount: 800000 },
       { id: "transport-bensin", label: "Bensin", amount: 300000 },
-      { id: uid(), label: "Kuota", amount: 0 },
-      { id: uid(), label: "Skincare", amount: 0 },
-      { id: uid(), label: "Gym", amount: 0 },
-      { id: uid(), label: "Lain-lain", amount: 0 }
+      { id: "expense-kuota", label: "Kuota (estimasi, belum tahu)", amount: 100000 },
+      { id: "expense-skincare", label: "Skincare (estimasi, belum tahu)", amount: 150000 },
+      { id: "expense-gym", label: "Gym (estimasi, mulai Mar)", amount: 0 },
+      { id: "expense-lain", label: "Laundry / darurat (estimasi, belum tahu)", amount: 50000 }
     ],
     targets: [
       { id: "hp", label: "HP second Jogja (kelas Rp3 jt)", icon: "📱", amount: 3000000 },
-      { id: "motor", label: "Motor Second manual kopling (maks Rp8 jt)", icon: "🏍️", amount: 8000000 }
+      { id: "motor", label: "Motor Second manual kopling (maks Rp8 jt)", icon: "🏍️", amount: 8000000 },
+      { id: "apartemen", label: "Tabungan Apartemen 1 Bulan (Juni/Juli)", icon: "🏢", amount: 3800000 }
     ],
     transactions: [],
     day: { date: todayStr(), waterMl: 0, foodLog: [], missions: {}, skin: {} },
@@ -143,6 +144,9 @@ function defaultState() {
     salary: { kegiatan: 2550000, penjualan: 565519, penjualanAktif: true, kegiatanRowId: "salary-kegiatan", penjualanRowId: "salary-penjualan" },
     salaryV19: true, /* pemasukan acuan kontrak XL sudah diterapkan (migrasi sekali jalan) */
     motorPlanV20: true, /* target motor Rp8jt ganti laptop+UKT ditunda (migrasi sekali jalan) */
+    mealPlan: { tier: "seimbang", amounts: { hemat: 650000, seimbang: 800000, nyaman: 950000 }, rowId: "expense-makan" },
+    expenseV27: true, /* kost aktual + rombak makan tier (migrasi sekali jalan) */
+    apartmentV28: true, /* target ketiga apartemen 1 bulan (migrasi sekali jalan) */
     reminders: { pagi: true, siang: true, malam: true, eksfo: true },
     lastFired: {},
     geminiKey: ""
@@ -520,7 +524,7 @@ function applyMotorPlanV20(s) {
     var motor = s.targets.filter(function (t) { return t.id === "motor"; })[0] ||
       { id: "motor", label: "Motor Second manual kopling (maks Rp8 jt)", icon: "🏍️", amount: 8000000 };
     var custom = s.targets.filter(function (t) {
-      return ["hp", "laptop", "ukt", "motor"].indexOf(t.id) < 0;
+      return ["hp", "laptop", "ukt", "motor", "apartemen"].indexOf(t.id) < 0;
     });
     s.targets = [hp, motor].concat(custom);
   }
@@ -534,6 +538,93 @@ function applyMotorPlanV20(s) {
   return true;
 }
 
+
+/* ---------- Pengeluaran aktual + rombak makan v27 ----------
+   Kost aktual Rp600.000, bensin Rp300.000. Makan Rp350.000/bln
+   (±Rp11.600/hari) terlalu ketat untuk protein 105-130g, jadi
+   dirombak jadi 3 tier editable berbasis keranjang belanja
+   estimasi harga Jogja (bukan harga presisi): hemat Rp650.000,
+   seimbang enak Rp800.000 (default/rekomendasi), nyaman
+   Rp950.000. Kuota/skincare/laundry = estimasi "belum tahu"
+   editable, gym estimasi mulai Mar. */
+var MEAL_DEFAULT = { tier: "seimbang", amounts: { hemat: 650000, seimbang: 800000, nyaman: 950000 } };
+function sanitizeMealPlan(s) {
+  if (!s.mealPlan || typeof s.mealPlan !== "object" || Array.isArray(s.mealPlan)) s.mealPlan = {};
+  var m = s.mealPlan;
+  if (!m.amounts || typeof m.amounts !== "object") m.amounts = {};
+  ["hemat", "seimbang", "nyaman"].forEach(function (k) {
+    var v = Number(m.amounts[k]);
+    m.amounts[k] = isFinite(v) && v >= 0 ? Math.round(v) : MEAL_DEFAULT.amounts[k];
+  });
+  if (["hemat", "seimbang", "nyaman"].indexOf(m.tier) < 0) m.tier = MEAL_DEFAULT.tier;
+  if (typeof m.rowId !== "string") m.rowId = "";
+  return m;
+}
+function mealAmount(s) { var m = sanitizeMealPlan(s || state); return m.amounts[m.tier]; }
+function expenseRowOf(s, re) {
+  return Array.isArray(s.expense) ? s.expense.filter(function (r) { return re.test(String(r.label || "")); })[0] || null : null;
+}
+function syncMealRow(s) {
+  var m = sanitizeMealPlan(s);
+  if (!Array.isArray(s.expense)) return null;
+  var row = (m.rowId && s.expense.filter(function (r) { return r.id === m.rowId; })[0]) ||
+    expenseRowOf(s, /makan|belanja bahan/i);
+  if (!row) { row = { id: m.rowId || "expense-makan", label: "Makan / belanja bahan", amount: 0 }; s.expense.splice(1, 0, row); }
+  m.rowId = row.id; row.amount = m.amounts[m.tier];
+  return row;
+}
+/* Migrasi v27 sekali jalan: kost 0/Rp650rb -> Rp600rb aktual;
+   makan 0/Rp350rb/Rp861.107 -> tier seimbang Rp800rb; kuota/
+   skincare/laundry 0 -> estimasi belum tahu. Editan custom lain
+   dipertahankan (makan custom jadi nominal tier seimbang). */
+function applyExpenseV27(s) {
+  if (!s || typeof s !== "object" || s.expenseV27) return false;
+  s.expenseV27 = true;
+  if (!Array.isArray(s.expense)) s.expense = [];
+  function ensure(re, id, label, amount, replaceVals) {
+    var row = expenseRowOf(s, re);
+    if (!row) { row = { id: id, label: label, amount: amount }; s.expense.push(row); return row; }
+    if (replaceVals.indexOf(Number(row.amount) || 0) >= 0) row.amount = amount;
+    if (/estimasi/.test(label) && !/estimasi/i.test(row.label)) row.label = label;
+    return row;
+  }
+  ensure(/^kost/i, "expense-kost", "Kost", 600000, [0, 650000]);
+  var makanRow = expenseRowOf(s, /makan|belanja bahan/i);
+  var makanCustom = makanRow && [0, 350000, 861107, 800000].indexOf(Number(makanRow.amount) || 0) < 0
+    ? Math.round(Number(makanRow.amount)) : null;
+  s.mealPlan = { tier: "seimbang",
+    amounts: { hemat: 650000, seimbang: makanCustom !== null ? makanCustom : 800000, nyaman: 950000 },
+    rowId: makanRow ? makanRow.id : "expense-makan" };
+  ensure(/kuota/i, "expense-kuota", "Kuota (estimasi, belum tahu)", 100000, [0]);
+  ensure(/^skincare/i, "expense-skincare", "Skincare (estimasi, belum tahu)", 150000, [0]);
+  ensure(/gym/i, "expense-gym", "Gym (estimasi, mulai Mar)", 0, []);
+  ensure(/laundry|lain-lain|darurat/i, "expense-lain", "Laundry / darurat (estimasi, belum tahu)", 50000, [0]);
+  if (s.roadmapAmounts && typeof s.roadmapAmounts === "object") {
+    ["kost", "makan", "kuota", "skincareRutin", "laundryDarurat", "pengeluaranLain"].forEach(function (k) {
+      delete s.roadmapAmounts[k];
+    });
+  }
+  syncMealRow(s);
+  return true;
+}
+
+
+/* Migrasi v28: target ketiga Tabungan Apartemen 1 Bulan setelah
+   motor. Estimasi sewa studio Jogja Rp2,3-4,5jt/bln (umum
+   Rp3-3,5jt termasuk IPL di Student Castle dkk, dicek 29 Des
+   2026 via listing Travelio) + deposit refundable ±Rp300rb ->
+   default editable Rp3.800.000. Target custom dipertahankan. */
+function applyApartmentV28(s) {
+  if (!s || typeof s !== "object" || s.apartmentV28) return false;
+  s.apartmentV28 = true;
+  if (Array.isArray(s.targets) && !s.targets.filter(function (t) { return t.id === "apartemen"; })[0]) {
+    var idx = s.targets.map(function (t) { return t.id; }).indexOf("motor");
+    var apt = { id: "apartemen", label: "Tabungan Apartemen 1 Bulan (Juni/Juli)", icon: "🏢", amount: 3800000 };
+    if (idx >= 0) s.targets.splice(idx + 1, 0, apt); else s.targets.push(apt);
+  }
+  return true;
+}
+
 var LS_KEY = "lifeos2027.v2"; /* kunci baru: data lama tidak dimuat, mulai dari 0 */
 var state = loadState();
 function loadState() {
@@ -541,7 +632,7 @@ function loadState() {
     var raw = localStorage.getItem(LS_KEY);
     if (!raw) return defaultState();
     var s = JSON.parse(raw), d = defaultState();
-    applyCatalogV17(s); applyTransportV18(s); applySalaryV19(s); applyMotorPlanV20(s); /* sebelum default diisi, agar state lama terdeteksi */
+    applyCatalogV17(s); applyTransportV18(s); applySalaryV19(s); applyMotorPlanV20(s); applyExpenseV27(s); applyApartmentV28(s); /* sebelum default diisi, agar state lama terdeteksi */
     for (var k in d) if (s[k] === undefined) s[k] = d[k];
     /* Migrasi v7: Kebutuhan Bahan kini daftar statis saja — buang state
        bahan lama (harga/edit/sinkron v6) agar tidak error & tidak dipakai. */
@@ -552,6 +643,7 @@ function loadState() {
     applyHpBudgetV14(s); applyLaptopBudgetV16(s);
     sanitizeTransport(s); syncTransportRow(s);
     sanitizeSalary(s); syncSalaryRows(s);
+    sanitizeMealPlan(s); syncMealRow(s);
     if (!Array.isArray(s.targets) || !s.targets.length) s.targets = d.targets;
     if ("bahan" in s) delete s.bahan;
     /* Persist hasil migrasi/default agar flag sekali jalan tercatat
@@ -691,15 +783,17 @@ function renderDashboard() {
    danaAwal = prorate + sisa iServis dan
    saldoMulai = danaAwal - SIM C - timbangan selalu klop.
    Surplus murni turunan (gaji [+Maxim] - pengeluaran plan [-gym]),
-   tidak diedit langsung. Pengeluaran plan dasar kini turunan:
-   pengeluaranLain Rp1.461.107 (= total plan lama Rp1.711.107 -
-   bensin lama Rp250.000) + transport aktif dari state.transport
-   (bensin Rp300.000 default, atau Trans Jogja tarif x hari).
+   Pengeluaran plan dasar kini turunan komponen v27: kost aktual
+   Rp600.000 + makan tier terpilih (default seimbang Rp800.000) +
+   kuota estimasi Rp100.000 + skincare estimasi Rp150.000 +
+   laundry/darurat estimasi Rp50.000 = pengeluaranLain
+   Rp1.700.000 + transport aktif (bensin Rp300.000 default, atau
+   Trans Jogja tarif x hari). Gym Rp150.000 estimasi mulai Mar.
    Pemasukan rencana acuan kontrak (v19): Insentif Kegiatan
    Rp2.550.000 + Insentif Penjualan target ±Rp565.519 (bisa
    dimatikan) = Rp3.115.519, menggantikan asumsi lama Rp3.175.387.
-   Jadi surplus Jan default Rp3.115.519 - Rp1.761.107 = Rp1.354.412
-   di mode bensin (tanpa insentif penjualan Rp788.893), dan naik
+   Jadi surplus Jan default Rp3.115.519 - Rp2.000.000 = Rp1.115.519
+   di mode bensin (tanpa insentif penjualan Rp550.519), dan naik
    Rp159.600 di mode Trans Jogja default.
    Anggaran skincare tahap 1/2 sebelumnya tidak punya nominal plan,
    jadi mulai Rp0 untuk diisi pengguna (tidak dikarang).
@@ -708,16 +802,21 @@ function renderDashboard() {
    menyinkronkan lagi. Semua tersimpan di state/D1, tanpa login. */
 var ROADMAP_PLAN = {
   prorateXL: 759535, sisaIServis: 510000, simC: 250000, timbanganSF400: 35000,
-  pengeluaranLain: 1461107, targetHP: 3000000,
+  kost: 600000, kuota: 100000, skincareRutin: 150000, laundryDarurat: 50000,
+  targetHP: 3000000,
   maxim: 500000, topupMaxim: 50000, gym: 150000,
-  skincare1: 0, skincare2: 0, targetMotor: 8000000
+  skincare1: 0, skincare2: 0, targetMotor: 8000000, targetApartemen: 3800000
 };
 var ROADMAP_AMOUNT_LABELS = {
   danaAwal: "Dana awal", prorateXL: "Prorate XL", sisaIServis: "Sisa iServis",
   simC: "SIM C", timbanganSF400: "Timbangan SF-400", saldoMulai: "Saldo mulai",
   gajiXL: "Total pemasukan XL rencana (turunan)",
   insentifKegiatan: "Insentif Kegiatan XL per bulan",
-  insentifPenjualan: "Insentif Penjualan XL bila target tercapai (20% UMK)", pengeluaranLain: "Pengeluaran plan lain (di luar transport)",
+  insentifPenjualan: "Insentif Penjualan XL bila target tercapai (20% UMK)",
+  kost: "Kost per bulan (aktual)", makan: "Makan / belanja bahan per bulan (tier terpilih)",
+  kuota: "Kuota per bulan (estimasi, belum tahu)", skincareRutin: "Skincare rutin per bulan (estimasi, belum tahu)",
+  laundryDarurat: "Laundry / darurat per bulan (estimasi, belum tahu)",
+  pengeluaranLain: "Pengeluaran plan lain di luar transport (turunan komponen)",
   pengeluaranPlan: "Pengeluaran plan dasar (turunan)",
   bensin: "Bensin per bulan", tjTarif: "Tarif Trans Jogja pulang-pergi per hari",
   tjHari: "Hari kerja per bulan (Trans Jogja)",
@@ -728,7 +827,8 @@ var ROADMAP_AMOUNT_LABELS = {
   surplusMar: "Surplus Mar 2027 (turunan)", targetHP: "Target HP",
   maxim: "Maxim per bulan", topupMaxim: "Top-up awal Maxim", gym: "Gym per bulan",
   skincare1: "Anggaran skincare tahap 1", skincare2: "Anggaran skincare tahap 2",
-  targetMotor: "Target motor second manual kopling"
+  targetMotor: "Target motor second manual kopling",
+  targetApartemen: "Tabungan apartemen 1 bulan (estimasi sewa + deposit)"
 };
 function roadmapAmount(key) {
   var sal = sanitizeSalary(state);
@@ -742,6 +842,9 @@ function roadmapAmount(key) {
   if (key === "tjBulanan") return tjMonthlyCost(t);
   if (key === "hematTJ") return t.bensin - tjMonthlyCost(t);
   if (key === "transportAktif") return transportActiveCost(t);
+  if (key === "makan") return mealAmount(state);
+  if (key === "pengeluaranLain") return roadmapAmount("kost") + roadmapAmount("makan") +
+    roadmapAmount("kuota") + roadmapAmount("skincareRutin") + roadmapAmount("laundryDarurat");
   if (key === "pengeluaranPlan") return roadmapAmount("pengeluaranLain") + transportActiveCost(t);
   if (key === "danaAwal") return roadmapAmount("prorateXL") + roadmapAmount("sisaIServis");
   if (key === "saldoMulai") return roadmapAmount("danaAwal") - roadmapAmount("simC") - roadmapAmount("timbanganSF400");
@@ -754,7 +857,7 @@ function roadmapAmount(key) {
 }
 function roadmapIsDerived(key) {
   return key === "gajiXL" || key === "surplusJan" || key === "surplusFeb" || key === "surplusMar" ||
-    key === "pengeluaranPlan" || key === "tjBulanan" || key === "hematTJ" ||
+    key === "pengeluaranPlan" || key === "pengeluaranLain" || key === "tjBulanan" || key === "hematTJ" ||
     key === "transportAktif";
 }
 function fmtRoadmapValue(key, value) {
@@ -786,12 +889,17 @@ function roadmapFinanceConcept(kind, label) {
   if (kind === "income" && l.indexOf("insentif") >= 0 && l.indexOf("kegiatan") >= 0) return "insentifKegiatan";
   if (kind === "income" && l.indexOf("insentif") >= 0 && l.indexOf("penjualan") >= 0) return "insentifPenjualan";
   if (kind === "income" && l.indexOf("maxim") >= 0) return "maxim";
+  if (kind === "expense" && l.indexOf("kost") >= 0) return "kost";
+  if (kind === "expense" && (l.indexOf("makan") >= 0 || l.indexOf("belanja bahan") >= 0)) return "makan";
+  if (kind === "expense" && l.indexOf("kuota") >= 0) return "kuota";
+  if (kind === "expense" && l.indexOf("skincare") >= 0) return "skincareRutin";
+  if (kind === "expense" && (l.indexOf("laundry") >= 0 || l.indexOf("darurat") >= 0)) return "laundryDarurat";
   if (kind === "expense" && l.indexOf("gym") >= 0) return "gym";
   if (kind === "expense" && l.indexOf("bensin") >= 0) return "bensin";
   return null;
 }
 function roadmapTargetConcept(id) {
-  return id === "hp" ? "targetHP" : id === "motor" ? "targetMotor" : null;
+  return id === "hp" ? "targetHP" : id === "motor" ? "targetMotor" : id === "apartemen" ? "targetApartemen" : null;
 }
 function syncRoadmapFromFinance(key, value) {
   if (key === "insentifKegiatan" || key === "insentifPenjualan") {
@@ -800,6 +908,10 @@ function syncRoadmapFromFinance(key, value) {
     else { sal.penjualan = Math.max(0, Math.round(Number(value) || 0)); if (sal.penjualan > 0) sal.penjualanAktif = true; }
     syncSalaryRows(state);
     return;
+  }
+  if (key === "makan") {
+    var mp = sanitizeMealPlan(state); mp.amounts[mp.tier] = Math.max(0, Math.round(Number(value) || 0));
+    syncMealRow(state); return;
   }
   if (key === "bensin") {
     sanitizeTransport(state).bensin = Math.max(0, Math.round(Number(value) || 0));
@@ -821,7 +933,11 @@ function syncFinanceFromRoadmap(key, value) {
     return "Baris " + (rowT ? rowT.label : "transport") + " di Keuangan ikut jadi " +
       rp(transportActiveCost()) + "/bln — surplus & ETA terhitung ulang.";
   }
-  var rows = { maxim: ["income", "Maxim"], gym: ["expense", "Gym"] };
+  if (key === "makan") { syncMealRow(state); return "Baris Makan di Keuangan ikut jadi " + rp(value) + " (tier terpilih)."; }
+  var rows = { maxim: ["income", "Maxim"], gym: ["expense", "Gym (estimasi, mulai Mar)"],
+    kost: ["expense", "Kost"], kuota: ["expense", "Kuota (estimasi, belum tahu)"],
+    skincareRutin: ["expense", "Skincare (estimasi, belum tahu)"],
+    laundryDarurat: ["expense", "Laundry / darurat (estimasi, belum tahu)"] };
   if (rows[key]) {
     var kind = rows[key][0];
     var row = state[kind].filter(function (r) { return roadmapFinanceConcept(kind, r.label) === key; })[0];
@@ -829,7 +945,7 @@ function syncFinanceFromRoadmap(key, value) {
     row.amount = value;
     return "Baris " + rows[key][1] + " di Keuangan ikut jadi " + rp(value) + ".";
   }
-  var targetIds = { targetHP: "hp", targetMotor: "motor" };
+  var targetIds = { targetHP: "hp", targetMotor: "motor", targetApartemen: "apartemen" };
   if (targetIds[key]) {
     var t = state.targets.filter(function (x) { return x.id === targetIds[key]; })[0];
     if (t) { t.amount = value; return "Target \"" + t.label + "\" di Keuangan ikut jadi " + rp(value) + " — ETA terhitung ulang."; }
@@ -861,6 +977,10 @@ function applyRoadmapAmount(key, value) {
     if (key === "tjHari" && value > 31)
       return { ok: false, note: "Hari kerja maksimal 31 hari/bulan — tidak disimpan." };
     sanitizeTransport(state)[key] = value;
+    return { ok: true, note: syncFinanceFromRoadmap(key, value) };
+  }
+  if (key === "makan") {
+    var mpEdit = sanitizeMealPlan(state); mpEdit.amounts[mpEdit.tier] = value;
     return { ok: true, note: syncFinanceFromRoadmap(key, value) };
   }
   if (!(key in ROADMAP_PLAN)) return { ok: false, note: "Nominal tidak dikenal — tidak disimpan." };
@@ -946,7 +1066,9 @@ function bindRoadmapAmounts() {
     var transportEdited = t.mode !== "bensin" || t.bensin !== 300000 || t.tjTarif !== 5400 || t.tjHari !== 26;
     var salR = sanitizeSalary(state);
     var salaryEdited = salR.kegiatan !== 2550000 || salR.penjualan !== 565519 || !salR.penjualanAktif;
-    var has = (state.roadmapAmounts && Object.keys(state.roadmapAmounts).length > 0) || transportEdited || salaryEdited;
+    var mpR = sanitizeMealPlan(state);
+    var mealEdited = mpR.tier !== "seimbang" || mpR.amounts.hemat !== 650000 || mpR.amounts.seimbang !== 800000 || mpR.amounts.nyaman !== 950000;
+    var has = (state.roadmapAmounts && Object.keys(state.roadmapAmounts).length > 0) || transportEdited || salaryEdited || mealEdited;
     if (!has) { toast("Sudah plan awal", "Nominal Roadmap masih persis rencana awal — belum ada editan.", "🗺️"); return; }
     if (!confirm("Reset semua nominal Roadmap ke plan awal (termasuk transport mode Bensin Rp300.000 / Trans Jogja Rp5.400 x 26 hari dan pemasukan kontrak Insentif Kegiatan Rp2.550.000 + Insentif Penjualan Rp565.519 aktif)? Baris transport & komponen pemasukan di Keuangan ikut kembali ke plan awal; saldo/transaksi/target lain TIDAK diubah.")) return;
     state.roadmapAmounts = {};
@@ -955,8 +1077,11 @@ function bindRoadmapAmounts() {
     state.salary = { kegiatan: 2550000, penjualan: 565519, penjualanAktif: true,
       kegiatanRowId: salR.kegiatanRowId, penjualanRowId: salR.penjualanRowId };
     syncSalaryRows(state);
+    state.mealPlan = { tier: "seimbang", amounts: { hemat: 650000, seimbang: 800000, nyaman: 950000 }, rowId: mpR.rowId };
+    syncMealRow(state);
+    ["kost", "kuota", "skincareRutin", "laundryDarurat"].forEach(function (k) { syncFinanceFromRoadmap(k, roadmapAmount(k)); });
     save(); renderAll();
-    toast("Nominal Roadmap kembali ke plan awal ↺", "Transport mode Bensin Rp300.000/bln, pemasukan kontrak Rp2.550.000 + Rp565.519 aktif; saldo/transaksi/target lain tidak diubah.", "🗺️");
+    toast("Nominal Roadmap kembali ke plan awal ↺", "Kost Rp600.000, makan tier seimbang Rp800.000, transport Bensin Rp300.000/bln, pemasukan kontrak Rp2.550.000 + Rp565.519 aktif; saldo/transaksi/target lain tidak diubah.", "🗺️");
   };
 }
 var ROADMAP = [
@@ -991,7 +1116,7 @@ var ROADMAP = [
   { id: "2027-01", months: ["2027-01"], month: "Jan 2027", title: "SIM + Maxim + HP", icon: "📱",
     finance: [
       "Pemasukan XL acuan kontrak {±gajiXL/bln} = Insentif Kegiatan {insentifKegiatan} (cair tgl 5 bln berikutnya) + Insentif Penjualan target {insentifPenjualan} (20% UMK, cair tgl 15, hanya bila target tercapai — matikan di kartu Pemasukan di atas untuk skenario tanpa insentif penjualan). Mengedit komponen ikut mengubah barisnya di Keuangan",
-      "Pengeluaran plan dasar {±pengeluaranPlan/bln} — turunan pengeluaran lain {pengeluaranLain} + transport aktif {transportAktif/bln} (sebelum gym)",
+      "Pengeluaran plan dasar {±pengeluaranPlan/bln} — kost aktual {kost} + makan tier terpilih {makan} (rombak dari Rp350rb yang terlalu ketat; atur tier di kartu Makan) + kuota {kuota} + skincare {skincareRutin} + laundry/darurat {laundryDarurat} (tiga terakhir estimasi, belum tahu) + transport aktif {transportAktif/bln} (sebelum gym {gym} mulai Mar)",
       "Transport: bensin {bensin/bln} vs Trans Jogja {tjTarif} PP/hari x {tjHari} = {tjBulanan/bln} — hemat {hematTJ/bln} kalau naik Trans Jogja (pilih mode & edit di kartu Transport di atas)",
       "Surplus {±surplusJan/bln} — turunan pemasukan XL rencana − pengeluaran plan, tidak diedit langsung",
       "Target HP {±targetHP} tercapai (estimasi) — cek unit & COD di Jogja",
@@ -1086,7 +1211,7 @@ var ROADMAP = [
       "Nabung Motor Second manual kopling {±targetMotor} — bulan tercapai mengikuti ETA waterfall (surplus skenario + Maxim), bukan tanggal kunci",
       "Pemasukan Apr 2027 bergantung perpanjangan kontrak — peluangnya dari pencapaian target insentif Jan–Mar 2027; sesuaikan komponen di kartu Pemasukan begitu status kontrak jelas",
       "Bandingkan kandidat motor manual kopling irit di tab Gadget & Motor + Checklist COD motor (surat/pajak/noka-nosin/kopling)",
-      "Laptop UT + UKT UT ditunda dulu (katalog laptop tetap disimpan) — fokus HP → motor"
+      "Laptop UT + UKT UT ditunda dulu (katalog laptop tetap disimpan) — fokus HP → motor, lalu target ketiga tabungan apartemen 1 bulan {±targetApartemen} untuk Juni/Juli"
     ],
     diet: [
       "Gym 3×/minggu lanjut, beban progresif",
@@ -1109,9 +1234,11 @@ var ROADMAP = [
       "Gym + diet + skincare tetap jalan, jangan kendor setelah milestone",
       "Laptop/UT ditunda — jangan ganggu dana motor"
     ] },
-  { id: "2027-05-06", months: ["2027-05", "2027-06", "2027-07"], month: "Mei–Jul 2027", title: "Milestone Pribadi Juli · UT Ditunda", icon: "🏍️",
+  { id: "2027-05-06", months: ["2027-05", "2027-06", "2027-07"], month: "Mei–Jul 2027", title: "Nabung Apartemen 1 Bulan · UT Ditunda", icon: "🏍️",
     finance: [
       "Motor Second manual kopling {±targetMotor}: tercapai mengikuti ETA hitungan surplus (dengan insentif penjualan + Maxim lebih cepat; tanpa insentif lebih lama) — cek ETA hidup di Keuangan, jangan kunci tanggal",
+      "Mei: mulai nabung target ketiga Tabungan Apartemen 1 Bulan {±targetApartemen} (estimasi sewa studio Jogja Rp2,3–4,5jt/bln, umum Rp3–3,5jt termasuk IPL + deposit refundable ±Rp300rb — editable, cek listing saat dekat). Kebutuhan tabungan per bulan Mei–Jul dihitung di kartu target apartemen",
+      "Juni/Juli: tabungan apartemen 1 bulan tercapai mengikuti surplus setelah HP+motor clear — bila April meleset, apartemen ikut geser",
       "Pemasukan Mei–Jul 2027 bergantung perpanjangan kontrak (peluang dari achieve target insentif 3 bulan pertama) — sesuaikan nominal komponen di kartu Pemasukan bila kontrak berubah",
       "Laptop UT + daftar/UKT UT ditunda dulu, bukan dihapus — katalog laptop tetap ada untuk rencana berikutnya"
     ],
@@ -1125,6 +1252,7 @@ var ROADMAP = [
     ],
     milestones: [
       { icon: "⭐", label: "Milestone pribadi: HP + motor tercapai (target Juli 2027)", big: true },
+      { icon: "🏢", label: "Tabungan apartemen 1 bulan {±targetApartemen} (Juni/Juli)", big: true },
       { icon: "🏍️", label: "Motor second {±targetMotor} (ETA)", big: true },
       { icon: "🎓", label: "Laptop + UT ditunda", big: false },
       { icon: "⚖️", label: "Menuju berat ideal 60–65 kg", big: true }
@@ -1134,7 +1262,8 @@ var ROADMAP = [
       "Balik nama motor setelah deal (siapkan estimasi biayanya di luar harga unit)",
       "Laptop/UT ditunda: evaluasi lagi setelah motor beres",
       "Lanjut menuju berat ideal 60–65 kg",
-      "⭐ Milestone pribadi tercapai: HP + motor sudah di tangan (target Juli 2027)"
+      "⭐ Milestone pribadi tercapai: HP + motor sudah di tangan (target Juli 2027)",
+      "Mei–Jul nabung apartemen 1 bulan {±targetApartemen} — survei unit studio Jogja, cek IPL/deposit/listrik sebelum deal"
     ] }
 ];
 var roadmapOpen = {}; /* periode yang sedang expand (hanya tampilan, tidak disimpan) */
@@ -1318,6 +1447,66 @@ function renderSalaryCards() {
 }
 
 
+
+/* ---------- Kartu rombak makan 3 tier (v27) ---------- */
+var MEAL_TIERS = [
+  { id: "hemat", name: "🥚 Hemat protein cukup", desc: "Telur+tempe jadi tulang punggung, ayam lebih sedikit. Protein ±105-125g, kalori diatur dari porsi nasi.",
+    basket: "Beras 6kg ±Rp84rb · ayam fillet 3kg ±Rp180rb · telur 5kg ±Rp150rb · tempe 24 papan ±Rp84rb · tahu 4kg ±Rp40rb · sayur 5kg ±Rp50rb · pisang 2kg ±Rp30rb · bumbu/minyak/gas ±Rp32rb" },
+  { id: "seimbang", name: "🍗 Seimbang enak (rekomendasi)", desc: "Ayam tiap hari, ada ikan buat variasi, tetap masak sendiri. Protein ±110-130g, 1.700-1.850 kkal dari porsi nasi 400-500g matang/hari.",
+    basket: "Beras 6kg ±Rp84rb · ayam fillet 5kg ±Rp300rb · telur 4kg ±Rp120rb · tempe 20 papan ±Rp70rb · ikan kembung 2kg ±Rp70rb · sayur 6kg ±Rp60rb · pisang 3kg ±Rp45rb · tahu 2kg ±Rp20rb · bumbu/minyak/gas ±Rp31rb" },
+  { id: "nyaman", name: "🥛 Nyaman", desc: "Ayam lebih banyak + susu, paling enak dan variatif, tapi menggerus surplus dan bisa melewatkan tenggat Juli.",
+    basket: "Beras 6kg ±Rp84rb · ayam fillet 6kg ±Rp360rb · telur 4kg ±Rp120rb · tempe 16 papan ±Rp56rb · ikan 3kg ±Rp105rb · susu UHT 4L ±Rp72rb · sayur 6kg ±Rp60rb · pisang 4kg ±Rp60rb · bumbu/minyak/gas ±Rp33rb" }
+];
+function mealTierImpact(amount) {
+  var delta = mealAmount(state) - amount; /* hemat per bulan vs tier aktif */
+  var jan = roadmapAmount("surplusJan") + delta;
+  var feb = roadmapAmount("surplusFeb") + delta;
+  var mar = roadmapAmount("surplusMar") + delta;
+  var need = roadmapAmount("targetHP") + roadmapAmount("targetMotor");
+  var apr = roadmapAmount("saldoMulai") + jan + feb + mar * 2 - roadmapAmount("topupMaxim");
+  var jul = apr + mar * 3;
+  var when = apr >= need ? "April ✅" : jul >= need ? "Juli ✅" : "lewat Juli ⚠️";
+  return { jan: jan, feb: feb, mar: mar, apr: apr, aprGap: need - apr, jul: jul, when: when };
+}
+function mealCardHTML() {
+  var m = sanitizeMealPlan(state);
+  return '<div class="card transport-card"><h3>🍚 Rombak Makan — 3 tier belanja bulanan</h3>' +
+    '<p class="hint">Angka makan <b>Rp350.000/bln (±Rp11.600/hari)</b> terlalu ketat untuk target protein 105–130g/hari, jadi dirombak. Keranjang di bawah <b>estimasi harga Jogja</b> (beras ±Rp14rb/kg, ayam fillet ±Rp60rb/kg, telur ±Rp30rb/kg, tempe ±Rp3.500/papan — bukan harga presisi, cek pasar/Super Indo saat belanja). Pilih tier, nominalnya bisa diedit, baris Makan di Keuangan + surplus/ETA mengikuti tier terpilih. Kost aktual <b>' + rp(roadmapAmount("kost")) + '</b>, bensin <b>' + rp(roadmapAmount("bensin")) + '</b>; kuota/skincare/laundry masih <b>estimasi, belum tahu</b> dan editable di Roadmap/Keuangan.</p>' +
+    MEAL_TIERS.map(function (t) {
+      var amt = m.amounts[t.id], im = mealTierImpact(amt), on = m.tier === t.id;
+      return '<div class="note ' + (on ? "blue" : "") + ' mt"><b>' + t.name + " — " + rp(amt) + '/bln</b>' + (on ? " · <b>terpilih</b>" : "") +
+        "<br>" + t.desc + "<br><span class=\"muted\">" + t.basket + "</span>" +
+        "<br>Surplus Jan <b>" + rp(im.jan) + "</b> · Feb (+Maxim) <b>" + rp(im.feb) + "</b> · Mar (−gym) <b>" + rp(im.mar) + "</b>/bln" +
+        " · proyeksi 26 Apr <b>" + rp(im.apr) + "</b> (" + (im.aprGap > 0 ? "kurang " + rp(im.aprGap) : "achieve ✅") + ")" +
+        " · akhir Juli <b>" + rp(im.jul) + "</b> → HP+motor <b>" + im.when + "</b>" +
+        '<div class="btnrow mt"><button type="button" class="btn small ' + (on ? "primary" : "") + '" data-meal-tier="' + t.id + '">' + (on ? "✓ Tier aktif" : "Pilih tier ini") + "</button>" +
+        '<span class="money-wrap" style="max-width:190px"><span>Rp</span><input type="number" inputmode="numeric" min="0" step="10000" value="' + amt + '" data-meal-amount="' + t.id + '" aria-label="Nominal tier ' + t.id + '"></span></div></div>';
+    }).join("") +
+    '<p class="hint mt" style="margin-bottom:0"><b>Jujur:</b> hitungan surplus di atas mengikuti skenario insentif + mode transport yang sedang aktif. Tier seimbang di skenario dasar nyaris persis Juli (kurang ±Rp7rb dari Rp11jt — satu order Maxim ekstra menutupnya); tier hemat achieve Juli dengan napas lebih besar; tier nyaman berisiko lewat Juli. Kalau Rp350rb kemarin maksudnya makan di luar saja di luar masak sendiri, bilang ya — hitungannya beda.</p></div>';
+}
+function renderMealCards() {
+  var html = mealCardHTML();
+  ["#roadmapMeal", "#financeMeal", "#dietMeal"].forEach(function (sel) {
+    var box = $(sel); if (box) box.innerHTML = html;
+  });
+  $$("[data-meal-tier]").forEach(function (btn) {
+    btn.onclick = function () {
+      var m = sanitizeMealPlan(state); m.tier = btn.getAttribute("data-meal-tier");
+      syncMealRow(state); save(); renderAll();
+      toast("Tier makan aktif 🍚", "Makan " + rp(mealAmount(state)) + "/bln — surplus sekarang " + rp(surplus()) + "/bln, ETA terhitung ulang.", "🍚");
+    };
+  });
+  $$("[data-meal-amount]").forEach(function (inp) {
+    inp.onchange = function () {
+      var v = Math.round(num(inp.value));
+      if (!isFinite(v) || v < 0) { toast("Angka tidak valid", "Nominal tier tidak boleh negatif.", "⚠️"); renderAll(); return; }
+      var m = sanitizeMealPlan(state); m.amounts[inp.getAttribute("data-meal-amount")] = v;
+      syncMealRow(state); save(); renderAll();
+      toast("Nominal tier diperbarui 🍚", "Makan aktif " + rp(mealAmount(state)) + "/bln, surplus " + rp(surplus()) + "/bln.", "🍚");
+    };
+  });
+}
+
 /* ---------- Kartu skenario motor impian vs realistis (v23) ---------- */
 
 function aprilCheckpointHTML() {
@@ -1366,6 +1555,18 @@ function aprilAggressiveHTML() {
     '<b>Jujur:</b> April achieve semuanya hanya tertutup dengan kombinasi agresif (TJ + Maxim ±Rp1jt/bln + hemat/motor lebih murah) <b>dan</b> insentif penjualan tercapai tiap bulan + kontrak diperpanjang. Bila meleset, <b>Juli 2027 tetap tenggat cadangan</b> yang realistis. Tidak ada janji palsu.</div>';
 }
 
+
+function apartmentHTML() {
+  var target = roadmapAmount("targetApartemen");
+  var monthly = roadmapAmount("surplusMar"); /* surplus rencana Mar dst */
+  var mayJun = monthly * 2, mayJul = monthly * 3;
+  var when = mayJun >= target ? "Juni ✅" : mayJul >= target ? "Juli ✅" : "lewat Juli ⚠️ (kurang " + rp(target - mayJul) + ")";
+  return '<div class="note blue mt"><b>🏢 Target ketiga: Tabungan Apartemen 1 Bulan (Juni/Juli) — ' + rp(target) + ' editable.</b> ' +
+    'Estimasi sewa studio apartemen Jogja <b>Rp2,3–4,5jt/bln</b> (umum <b>Rp3–3,5jt termasuk IPL</b>, mis. Student Castle; Mataram City lebih mahal Rp4,5–5jt; dicek 29 Des 2026 via listing Travelio, harga berubah) + <b>deposit refundable ±Rp300rb</b> yang umumnya diminta sebelum check-in dan kembali setelah check-out bila unit baik. Default target = sewa ±Rp3,5jt + deposit Rp300rb. Listrik/air/parkir bisa di luar sewa — cek sebelum deal.<br>' +
+    'Setelah HP+motor clear April, surplus rencana <b>' + rp(monthly) + '/bln</b>: nabung Mei–Jun terkumpul <b>' + rp(mayJun) + '</b>, Mei–Jul <b>' + rp(mayJul) + '</b> → apartemen tercapai <b>' + when + '</b>. ' +
+    'Kebutuhan tabungan: <b>' + rp(Math.round(target / 2)) + '/bln</b> bila mau Juni (Mei–Jun), atau <b>' + rp(Math.round(target / 3)) + '/bln</b> bila Juli (Mei–Jul). ' +
+    'Bila April clear lewat tuas agresif (TJ + Maxim ±Rp1jt/bln) dan tuas itu lanjut Mei–Jul, surplus naik ±Rp659.600/bln sehingga apartemen bisa tercapai <b>Juni</b>. Syaratnya April benar-benar clear + kontrak diperpanjang; bila April meleset, apartemen ikut geser mengikuti ETA waterfall di Keuangan.</div>';
+}
 function dreamMotorCardHTML() {
   var target = roadmapAmount("targetMotor");
   var surplusPlan = roadmapAmount("surplusMar"); /* surplus rencana Mar (XL+Maxim-gym) */
@@ -1391,7 +1592,7 @@ function dreamMotorCardHTML() {
       var diffText = diff > 0 ? "+" + rp(diff) + " dari target" : rp(-diff) + " di bawah target";
       return "<li><b>" + r.name + "</b> — " + r.price + " · " + diffText + " · " + delayText(diff) + ' · <span class="' + r.cls + '">' + r.tag + "</span></li>";
     }).join("") + "</ul>" +
-    aprilCheckpointHTML() + aprilAggressiveHTML() +
+    aprilCheckpointHTML() + aprilAggressiveHTML() + apartmentHTML() +
     '<p class="hint" style="margin-bottom:0"><b>Kesimpulan jujur:</b> R15 V3 (+Rp700rb ≈ mundur ±2 minggu) dan NVA (+Rp1,2jt ≈ ±1 bulan) dengan tenggat Juli 2027 stretch ini realistis — ada ±1 bulan napas ekstra dibanding target Juni. GSX/CBR (+Rp4–5jt ≈ ±3 bulan) berarti memilih motor impian <b>atau</b> tenggat Juli 2027 — tidak dua-duanya, kecuali ada pemasukan ekstra. NVL tetap jalan paling aman. ⭐ Milestone pribadi: HP + motor tercapai (target Juli 2027).</p></div>';
 }
 function renderDreamMotorCards() {
@@ -1404,6 +1605,7 @@ function renderRoadmap() {
   renderDreamMotorCards();
   renderSalaryCards();
   renderTransportCards();
+  renderMealCards();
   var box = $("#roadmapList");
   if (!box) return;
   if (!state.roadmap || typeof state.roadmap !== "object") state.roadmap = {};
@@ -1564,6 +1766,7 @@ function recordRow(kind, id, btn) {
 function renderFinance() {
   renderSalaryCards();
   renderTransportCards();
+  renderMealCards();
   $("#saldoAwal").value = Number(state.saldoAwal) || 0;
   $("#finSaldo").textContent = rp(saldoNow());
   var s = surplus();
@@ -1868,25 +2071,19 @@ function renderRecipes(filter) {
   });
 }
 /* ---------- Kebutuhan Bahan (daftar saja) ----------
-   List statis 16 bahan: jumlah per minggu, sebulan = 4x mingguan.
+   List tier seimbang 10 bahan: jumlah per minggu, sebulan = 4x mingguan.
    Tanpa harga, tanpa edit, tanpa sinkron ke checklist belanja. */
 var BAHAN_LIST = [
-  { name: "Dada ayam", qty: 1, unit: "kg" },
-  { name: "Telur", qty: 1, unit: "papan" },
-  { name: "Tempe", qty: 4, unit: "papan" },
-  { name: "Tahu", qty: 2, unit: "bungkus" },
+  { name: "Beras", qty: 1.5, unit: "kg" },
+  { name: "Dada ayam fillet", qty: 1.25, unit: "kg" },
+  { name: "Telur", qty: 1, unit: "kg" },
+  { name: "Tempe", qty: 5, unit: "papan" },
   { name: "Ikan kembung / tongkol", qty: 0.5, unit: "kg" },
-  { name: "Beras", qty: 3, unit: "kg" },
-  { name: "Oatmeal", qty: 0.5, unit: "kg" },
-  { name: "Kentang", qty: 1, unit: "kg" },
-  { name: "Bayam / kangkung", qty: 3, unit: "ikat" },
-  { name: "Wortel + buncis", qty: 0.5, unit: "kg" },
-  { name: "Pisang", qty: 1, unit: "sisir" },
-  { name: "Timun + tomat", qty: 1, unit: "paket" },
-  { name: "Bawang merah + putih", qty: 1, unit: "paket" },
-  { name: "Cabai + bumbu dapur", qty: 1, unit: "paket" },
-  { name: "Minyak goreng", qty: 1, unit: "L" },
-  { name: "Kecap + saus sambal", qty: 1, unit: "paket" }
+  { name: "Tahu", qty: 0.5, unit: "kg" },
+  { name: "Sayur campur (sawi/kol/wortel/buncis)", qty: 1.5, unit: "kg" },
+  { name: "Pisang", qty: 0.75, unit: "kg" },
+  { name: "Bawang + cabai + bumbu dapur", qty: 1, unit: "paket" },
+  { name: "Minyak goreng", qty: 0.25, unit: "L" }
 ];
 var bahanView = "1"; /* "1".."4" = minggu ke-n, "month" = sebulan */
 function fmtQty(n) { return String(Math.round(n * 100) / 100).replace(".", ","); }
