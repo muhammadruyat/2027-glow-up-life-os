@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v25: checkpoint ultah 26 Apr + gap; v24: tenggat milestone Juli 2027; v23: milestone pribadi + kartu motor impian vs realistis; v22: tambah Ninja 250 (karbu/FI/SL Mono) + Yamaha R25 dicek 29 Des 2026, semua jauh di atas budget Rp8jt; v21: motor manual khusus kerja, Maxim tetap Scoopy karbu 2011; v20 target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v26: skenario agresif April; v25: checkpoint ultah 26 Apr + gap; v24: tenggat milestone Juli 2027; v23: milestone pribadi + kartu motor impian vs realistis; v22: tambah Ninja 250 (karbu/FI/SL Mono) + Yamaha R25 dicek 29 Des 2026, semua jauh di atas budget Rp8jt; v21: motor manual khusus kerja, Maxim tetap Scoopy karbu 2011; v20 target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -1099,13 +1099,13 @@ var ROADMAP = [
     milestones: [
       { icon: "🏍️", label: "Motor {±targetMotor} (ETA hitungan)", big: true },
       { icon: "⚖️", label: "Berat 66–72 kg (dari 80+)", big: true },
-      { icon: "🎂", label: "26 Apr 2027 ultah ke-20 — checkpoint: HP tercapai + progres motor", big: true }
+      { icon: "🎂", label: "26 Apr 2027 ultah ke-20 — ACHIEVE SEMUANYA: HP + motor (Juli cadangan bila meleset)", big: true }
     ],
     checklist: [
       "Pantau dana motor {±targetMotor} di ETA waterfall Keuangan",
       "Bandingkan kandidat motor + Checklist COD motor sebelum deal",
       "Berat menyentuh 66–72 kg — rayakan ultah ke-20 dengan bangga 🎂",
-      "🎂 Checkpoint 26 Apr 2027: HP sudah di tangan + cek progres dana motor (tenggat achieve semuanya tetap Juli 2027)",
+      "🎂 Checkpoint 26 Apr 2027: HP + motor achieve semuanya; bila meleset, tenggat cadangan Juli 2027",
       "Gym + diet + skincare tetap jalan, jangan kendor setelah milestone",
       "Laptop/UT ditunda — jangan ganggu dana motor"
     ] },
@@ -1336,6 +1336,36 @@ function aprilCheckpointHTML() {
     '</div>';
 }
 
+
+function aprilAggressiveHTML() {
+  var need = roadmapAmount("targetHP") + roadmapAmount("targetMotor");
+  var start = roadmapAmount("saldoMulai") - roadmapAmount("topupMaxim");
+  var perMonth = Math.max(0, (need - start) / 4);
+  var baseAvg = (roadmapAmount("surplusJan") + roadmapAmount("surplusFeb") + roadmapAmount("surplusMar") * 2) / 4;
+  var gap = perMonth - baseAvg;
+  var tj = Math.max(0, roadmapAmount("hematTJ"));
+  var maximExtraAvg = 500000 * 3 / 4; /* Maxim naik Rp500rb->Rp1jt mulai Feb: rata-rata Jan-Apr */
+  var combos = [
+    { name: "Dasar saja (bensin + Maxim " + rp(roadmapAmount("maxim")) + "/bln)", add: 0 },
+    { name: "+ Mode Trans Jogja", add: tj },
+    { name: "+ Maxim naik ke Rp1.000.000/bln (Feb–Apr)", add: maximExtraAvg },
+    { name: "+ Trans Jogja + Maxim Rp1jt/bln", add: tj + maximExtraAvg },
+    { name: "+ TJ + Maxim Rp1jt + motor NVL Rp7,68jt (hemat Rp320rb)", add: tj + maximExtraAvg + 320000 / 4 },
+    { name: "+ TJ + Maxim Rp1jt + Vixion Old ±Rp6jt (pajak mati = risiko biaya)", add: tj + maximExtraAvg + 2000000 / 4 },
+    { name: "+ TJ + Maxim Rp1jt + hemat pengeluaran Rp350rb/bln", add: tj + maximExtraAvg + 350000 }
+  ];
+  return '<div class="note mt"><b>🔥 Skenario agresif 26 April 2027 — achieve HP + motor.</b> Kebutuhan <b>' + rp(need) +
+    '</b>, saldo awal rencana <b>' + rp(roadmapAmount("saldoMulai")) + '</b> (setelah top-up Maxim ' + rp(start) +
+    '), jadi perlu nabung <b>±' + rp(Math.round(perMonth)) + '/bln</b> selama Jan–Apr. Surplus dasar rata-rata <b>' + rp(Math.round(baseAvg)) +
+    '/bln</b> (Jan tanpa Maxim, Feb–Apr + Maxim, Mar–Apr − gym) → <b>gap ±' + rp(Math.round(Math.max(0, gap))) + '/bln</b>. Tuas editable: mode TJ di kartu Transport, target Maxim & nominal lain di Roadmap/Keuangan, target HP/motor editable — tabel ini bergerak mengikuti editanmu. Insentif program/TURS tidak dihitung (tidak pasti) = bonus penutup gap bila cair.' +
+    '<ul class="tight">' + combos.map(function (c) {
+      var total = baseAvg + c.add, closes = total >= perMonth;
+      return "<li>" + c.name + ": <b>" + rp(Math.round(total)) + "/bln</b> — " +
+        (closes ? '<span class="pos">✅ menutup gap April</span>' : '<span class="neg">❌ masih kurang ±' + rp(Math.round(perMonth - total)) + "/bln</span>") + "</li>";
+    }).join("") + "</ul>" +
+    '<b>Jujur:</b> April achieve semuanya hanya tertutup dengan kombinasi agresif (TJ + Maxim ±Rp1jt/bln + hemat/motor lebih murah) <b>dan</b> insentif penjualan tercapai tiap bulan + kontrak diperpanjang. Bila meleset, <b>Juli 2027 tetap tenggat cadangan</b> yang realistis. Tidak ada janji palsu.</div>';
+}
+
 function dreamMotorCardHTML() {
   var target = roadmapAmount("targetMotor");
   var surplusPlan = roadmapAmount("surplusMar"); /* surplus rencana Mar (XL+Maxim-gym) */
@@ -1361,7 +1391,7 @@ function dreamMotorCardHTML() {
       var diffText = diff > 0 ? "+" + rp(diff) + " dari target" : rp(-diff) + " di bawah target";
       return "<li><b>" + r.name + "</b> — " + r.price + " · " + diffText + " · " + delayText(diff) + ' · <span class="' + r.cls + '">' + r.tag + "</span></li>";
     }).join("") + "</ul>" +
-    aprilCheckpointHTML() +
+    aprilCheckpointHTML() + aprilAggressiveHTML() +
     '<p class="hint" style="margin-bottom:0"><b>Kesimpulan jujur:</b> R15 V3 (+Rp700rb ≈ mundur ±2 minggu) dan NVA (+Rp1,2jt ≈ ±1 bulan) dengan tenggat Juli 2027 stretch ini realistis — ada ±1 bulan napas ekstra dibanding target Juni. GSX/CBR (+Rp4–5jt ≈ ±3 bulan) berarti memilih motor impian <b>atau</b> tenggat Juli 2027 — tidak dua-duanya, kecuali ada pemasukan ekstra. NVL tetap jalan paling aman. ⭐ Milestone pribadi: HP + motor tercapai (target Juli 2027).</p></div>';
 }
 function renderDreamMotorCards() {
