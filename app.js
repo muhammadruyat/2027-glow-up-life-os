@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v21: motor manual khusus kerja, Maxim tetap Scoopy karbu 2011; v20 target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v22: tambah Ninja 250 (karbu/FI/SL Mono) + Yamaha R25 dicek 29 Des 2026, semua jauh di atas budget Rp8jt; v21: motor manual khusus kerja, Maxim tetap Scoopy karbu 2011; v20 target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -2899,7 +2899,7 @@ function gadgetCompareHTML(a, b, kindLabel) {
       ? '<p class="note mb">Kamu memilih model yang sama untuk A dan B — ganti salah satu biar perbandingannya terasa.</p>' : "") +
     '<div class="tablewrap"><table class="spec-table compare"><tr><th>Aspek</th><th>' +
     esc(a.name) + "</th><th>" + esc(b.name) + "</th></tr>" + rows + "</table></div>" +
-    '<p class="hint mt" style="margin-bottom:0">Harga = kisaran listing FB Marketplace Jogja/DIY hasil riset 23–24 Des 2026 (motor: 28 Des 2026). Harga listing berubah-ubah — cek ulang &amp; COD langsung di Jogja sebelum deal.</p>';
+    '<p class="hint mt" style="margin-bottom:0">Harga = kisaran listing FB Marketplace Jogja/DIY hasil riset 23–24 Des 2026 (motor: 28–29 Des 2026). Harga listing berubah-ubah — cek ulang &amp; COD langsung di Jogja sebelum deal.</p>';
 }
 
 /* Kesimpulan DINAMIS dari skor atribut terstruktur tiap model.
@@ -3053,7 +3053,59 @@ var MOTOR_MODELS = [
              "Fitur": "Sport fairing nunduk, keyless, LED, speedo digital" },
     plus: ["Mesin DOHC terkencang di kelasnya, keyless", "Ringan untuk sport fairing"],
     minus: ["Jauh di atas Rp8jt; nunduk ekstrem untuk komuter solo", "Sparepart Suzuki lebih jarang"],
-    cocok: "Performa sport murni — bukan kandidat budget saat ini." }
+    cocok: "Performa sport murni — bukan kandidat budget saat ini." },
+  { id: "kawasaki-ninja-250-sl", name: "Kawasaki Ninja 250 SL Mono 2014–2019 (bekas) ⚠️ jauh di atas budget", budget: "Jauh di atas Rp8 jt di Jogja",
+    priceShort: "Rp13,30–23,00jt · termurah pajak mati",
+    price: "Rp13,30–23,00jt DIY surat lengkap · FB Marketplace Jogja/DIY · dicek 29 Des 2026 (2014 SL Mono KM14rb STNK+BPKB komplit Rp13,30jt Bantul tapi pajak+STNK mati 2020 plat T Karawang, 2019 1-silinder BPKB+STNK Rp16,00jt Bantul, 2019 pajak+plat panjang Rp22,00jt Yogyakarta, 2019 SL pajak+BPKB hidup KM9.100 Rp23,00jt Sleman) — TIDAK masuk Rp8jt, termurah pun selisih +Rp5,30jt dari budget sebelum beresin pajak mati 6 tahun",
+    trap: "SL Mono = 1 silinder (bukan 2 silinder seperti Ninja 250 FI/R25) — suara & karakter beda, sparepart lebih jarang. Unit termurah pajak mati sejak 2020: tunggakan+denda+balik nama plat luar bisa jutaan. Naikkan target ke ±Rp13,3jt = ETA mundur ±3 bulan dari surplus rencana+Maxim.",
+    scores: { irit: 5.5, performa: 9, perawatan: 5.5, harga: 2 },
+    specs: { "Mesin": "250cc 1 silinder DOHC injeksi, manual kopling 6-speed, radiator",
+             "Konsumsi BBM (estimasi)": "±25–30 km/L (estimasi) — jauh lebih boros dari 150cc (±45 km/L)",
+             "Tangki": "11 L", "Bobot": "±148 kg",
+             "Surat/pajak (listing)": "STNK+BPKB komplit; unit termurah pajak mati 2020",
+             "Fitur": "Sport fairing, banana arm di sebagian unit, cakram depan-belakang" },
+    plus: ["250cc termurah di Jogja, torsi 1-silinder enak", "Tampang sport fairing Ninja"],
+    minus: ["Jauh di atas Rp8jt; boros ±2x Vixion, ban/rantai/oli 250cc mahal", "1 silinder, sparepart SL jarang"],
+    cocok: "Ninja termurah — hanya bila target naik ke Rp13jt+ dan pajak mati dibereskan." },
+  { id: "yamaha-r25", name: "Yamaha R25 2014–2016 (bekas) ⚠️ jauh di atas budget", budget: "Jauh di atas Rp8 jt di Jogja",
+    priceShort: "Rp17,00–33,50jt · median ±Rp27,75jt",
+    price: "Rp17,00–33,50jt, median ±Rp27,75jt (n=8 DIY) · FB Marketplace Jogja/DIY · dicek 29 Des 2026 (2014 plat Depok Rp17,00jt Sleman — harga nego, pajak baru hanya bila tidak nego; 2016 surat lengkap ODO11rb Rp22,90jt Bantul, 2015 fullpaper plat Jogja pajak off sebulan Rp24,00jt Bantul, 2016 plat AB pajak hidup Rp26,50jt Sleman, 2014–2015 Movistar Rp29,00–33,50jt) — TIDAK masuk Rp8jt, termurah selisih +Rp9,00jt dari budget",
+    trap: "Jangan dipaksa: R25 realistis Jogja mulai ±Rp17jt (plat luar, pajak perlu dicek) dan plat AB pajak hidup ±Rp26,5jt. Naikkan target ke Rp17jt = ETA mundur ±5 bulan. Cek regulator/kelistrikan (penyakit R25 awal), radiator, dan fairing.",
+    scores: { irit: 4.5, performa: 10, perawatan: 6, harga: 1.5 },
+    specs: { "Mesin": "250cc 2 silinder DOHC injeksi, manual kopling 6-speed, radiator",
+             "Konsumsi BBM (estimasi)": "±22–27 km/L (estimasi) — boros, butuh Pertamax",
+             "Tangki": "14,3 L", "Bobot": "±166 kg",
+             "Surat/pajak (listing)": "Surat lengkap; unit termurah plat Depok, pajak kondisional",
+             "Fitur": "Sport fairing, deltabox, monoshock, cakram depan-belakang" },
+    plus: ["2 silinder 250cc suara merdu, performa jauh di atas 150cc", "Sparepart Yamaha lebih gampang dari Kawasaki"],
+    minus: ["Jauh di atas Rp8jt; boros + perawatan 250cc mahal (ban, rantai, oli 2,1L)", "Berat 166kg, nunduk untuk komuter"],
+    cocok: "Impian 250cc 2-silinder — realistis hanya bila target naik ke Rp17jt+." },
+  { id: "kawasaki-ninja-250-karbu", name: "Kawasaki Ninja 250 Karbu 2009–2012 (bekas) ⚠️ jauh di atas budget", budget: "Jauh di atas Rp8 jt di Jogja",
+    priceShort: "Rp17,80–26,00jt · di atas budget",
+    price: "Rp17,80–26,00jt DIY · FB Marketplace Jogja/DIY · dicek 29 Des 2026 (2012 SE plat AB Sleman pajak on KM30rb Rp17,80jt, 2012 SE Sedayu Bantul mesin segel Rp18,00jt nego, 2010 SE surat lengkap pajak hidup Rp18,00jt Yogyakarta, 2009 pajak aktif plat Wonosobo Rp26,00jt Bantul) — TIDAK masuk Rp8jt, termurah selisih +Rp9,80jt",
+    trap: "Karbu 2 silinder umur 14-17 tahun: karbu sinkronisasi, karet vakum, radiator, dan kelistrikan rawan; konsumsi paling boros. Naikkan target ke ±Rp17,8jt = ETA mundur ±5–6 bulan.",
+    scores: { irit: 4, performa: 9.5, perawatan: 5, harga: 1.5 },
+    specs: { "Mesin": "250cc 2 silinder DOHC karburator ganda, manual kopling 6-speed, radiator",
+             "Konsumsi BBM (estimasi)": "±20–25 km/L (estimasi) — terboros, Pertamax",
+             "Tangki": "18 L", "Bobot": "±172 kg — terberat",
+             "Surat/pajak (listing)": "Surat lengkap, pajak hidup di listing patokan",
+             "Fitur": "Sport fairing klasik, tangki 18L, cakram depan-belakang" },
+    plus: ["2 silinder karbu suara khas, tangki besar", "Plat AB pajak hidup ada di Jogja"],
+    minus: ["Jauh di atas Rp8jt; paling boros + tua + berat", "Perawatan karbu ganda & sparepart mahal"],
+    cocok: "Ninja karbu legendaris — bukan kandidat budget Rp8jt." },
+  { id: "kawasaki-ninja-250-fi", name: "Kawasaki Ninja 250 FI 2013–2017 (bekas) ⚠️ jauh di atas budget", budget: "Jauh di atas Rp8 jt di Jogja",
+    priceShort: "Rp18,30–27,50jt · median ±Rp21jt",
+    price: "Rp18,30–27,50jt DIY surat lengkap · FB Marketplace Jogja/DIY · dicek 29 Des 2026 (2013 plat Semarang Rp18,30–18,50jt Sleman/Yogyakarta, 2014/2015 pajak hidup faktur ada Rp20,00jt Yogyakarta, 2015 pajak plat baru Rp23,75jt Sleman, 2014 plat AB pajak panjang Rp25,00jt Sleman, 2017 AB Bantul KM16rb Rp27,50jt Kulon Progo) — TIDAK masuk Rp8jt, termurah selisih +Rp10,30jt",
+    trap: "FI 2 silinder jauh di atas budget. Listing Rp11,11jt (2019 plat B) adalah harga placeholder — abaikan. Cek radiator, kipas, dan riwayat overheat. Target Rp18,3jt = ETA mundur ±6 bulan.",
+    scores: { irit: 4.5, performa: 10, perawatan: 5.5, harga: 1 },
+    specs: { "Mesin": "250cc 2 silinder DOHC injeksi, manual kopling 6-speed, radiator",
+             "Konsumsi BBM (estimasi)": "±22–27 km/L (estimasi) — boros, Pertamax",
+             "Tangki": "17 L", "Bobot": "±172 kg",
+             "Surat/pajak (listing)": "Surat lengkap, pajak hidup di banyak listing",
+             "Fitur": "Sport fairing, speedo digital, cakram depan-belakang" },
+    plus: ["2 silinder injeksi modern, performa + suara terbaik", "Pilihan unit Jogja banyak"],
+    minus: ["Jauh di atas Rp8jt; boros + perawatan mahal", "Berat, nunduk untuk komuter harian"],
+    cocok: "Ninja FI impian — realistis hanya bila target naik ke Rp18jt+." }
 ];
 
 var CONCLUSION_ASPECTS = {
@@ -3128,7 +3180,7 @@ function gadgetConclusionHTML(a, b, kind) {
     '<div class="score-line"><span>Skor akhir ' + esc(b.name) + "</span><b>" + fmtScore(scoreB) + "/10</b></div>" +
     '<div class="score-line"><span>💰 ' + esc(a.name) + "</span><b>" + esc(a.priceShort) + "</b></div>" +
     '<div class="score-line"><span>💰 ' + esc(b.name) + "</span><b>" + esc(b.priceShort) + "</b></div>" +
-    '<p class="hint mt" style="margin-bottom:0">Harga second Jogja dicek 23–24 Des 2026 untuk HP/laptop dan 28 Des 2026 untuk motor (FB Marketplace DIY) — listing berubah-ubah, cek ulang saat COD. Skor dari atribut spek terstruktur (bobot ' +
+    '<p class="hint mt" style="margin-bottom:0">Harga second Jogja dicek 23–24 Des 2026 untuk HP/laptop dan 28–29 Des 2026 untuk motor (FB Marketplace DIY) — listing berubah-ubah, cek ulang saat COD. Skor dari atribut spek terstruktur (bobot ' +
     aspects.map(function (x) { return x.label.replace(/^\S+ /, "") + " " + Math.round(x.weight * 100) + "%"; }).join(" · ") +
     "). Kondisi unit bekas tetap penentu akhir — pakai Checklist COD di bawah.</p>";
 }
