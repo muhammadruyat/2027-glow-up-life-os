@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v28: target ketiga tabungan apartemen 1 bulan Juni/Juli; v27: pengeluaran aktual kost Rp600rb + rombak makan 3 tier (hemat Rp650rb/seimbang Rp800rb/nyaman Rp950rb, estimasi Jogja); v26: skenario agresif April; v25: checkpoint ultah 26 Apr + gap; v24: tenggat milestone Juli 2027; v23: milestone pribadi + kartu motor impian vs realistis; v22: tambah Ninja 250 (karbu/FI/SL Mono) + Yamaha R25 dicek 29 Des 2026, semua jauh di atas budget Rp8jt; v21: motor manual khusus kerja, Maxim tetap Scoopy karbu 2011; v20 target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v29: target saving Rp2-3jt + opsi pemasukan tambahan; v28: target ketiga tabungan apartemen 1 bulan Juni/Juli; v27: pengeluaran aktual kost Rp600rb + rombak makan 3 tier (hemat Rp650rb/seimbang Rp800rb/nyaman Rp950rb, estimasi Jogja); v26: skenario agresif April; v25: checkpoint ultah 26 Apr + gap; v24: tenggat milestone Juli 2027; v23: milestone pribadi + kartu motor impian vs realistis; v22: tambah Ninja 250 (karbu/FI/SL Mono) + Yamaha R25 dicek 29 Des 2026, semua jauh di atas budget Rp8jt; v21: motor manual khusus kerja, Maxim tetap Scoopy karbu 2011; v20 target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -72,7 +72,8 @@ function defaultState() {
     income: [
       { id: "salary-kegiatan", label: "Insentif Kegiatan XL", amount: 2550000 },
       { id: "salary-penjualan", label: "Insentif Penjualan XL (target)", amount: 565519 },
-      { id: uid(), label: "Maxim", amount: 0 }
+      { id: uid(), label: "Maxim", amount: 0 },
+      { id: "extra-income", label: "Pemasukan tambahan terpilih", amount: 0 }
     ],
     expense: [
       { id: "expense-kost", label: "Kost", amount: 600000 },
@@ -147,6 +148,9 @@ function defaultState() {
     mealPlan: { tier: "seimbang", amounts: { hemat: 650000, seimbang: 800000, nyaman: 950000 }, rowId: "expense-makan" },
     expenseV27: true, /* kost aktual + rombak makan tier (migrasi sekali jalan) */
     apartmentV28: true, /* target ketiga apartemen 1 bulan (migrasi sekali jalan) */
+    savingPlan: { low: 2000000, high: 3000000 },
+    extraIncome: { selected: {}, amounts: {}, rowId: "extra-income" },
+    savingV29: true,
     reminders: { pagi: true, siang: true, malam: true, eksfo: true },
     lastFired: {},
     geminiKey: ""
@@ -625,6 +629,62 @@ function applyApartmentV28(s) {
   return true;
 }
 
+
+/* ---------- Target saving + opsi pemasukan tambahan v29 ---------- */
+var EXTRA_OPTIONS = [
+  { id: "shopee-affiliate", name: "🛍️ Shopee Affiliate", est: 300000, range: "estimasi pemula Rp0–500rb/bln, bisa nol",
+    detail: "Modal Rp0, malam hari dari HP, tanpa minimum follower; perlu KTP/NPWP, komisi s.d. ±4% + Komisi XTRA penjual (Live/Video dibatasi Rp10rb/pesanan). Risiko: butuh audiens/konten konsisten, penghasilan tidak pasti. Hindari promosi produk telekomunikasi kompetitor XL." },
+  { id: "tiktok-affiliate", name: "🎵 TikTok Shop Affiliate", est: 300000, range: "estimasi pemula Rp0–500rb/bln, bisa nol",
+    detail: "Modal Rp0, konten malam/weekend; syarat ±600 follower + aktif unggah 28 hari terakhir, komisi ditetapkan penjual. Risiko sama: tidak pasti, jangan promosi produk kompetitor XL." },
+  { id: "freelance-hp", name: "🎬 Edit video / desain dari HP", est: 500000, range: "estimasi Rp300rb–1jt/bln bila dapat klien",
+    detail: "Modal Rp0–100rb (aplikasi), malam/weekend, tidak bentrok kerja 08.00–17.00. Perlu belajar + portofolio; klien pertama paling susah. Legal dan tidak konflik kontrak selama bukan promosi kompetitor XL." },
+  { id: "jualan-online", name: "📦 Jualan online non-telekomunikasi", est: 300000, range: "estimasi Rp0–500rb/bln, bisa rugi stok",
+    detail: "Dropship/reseller modal Rp0–500rb, packing malam. Risiko stok mati/retur. DILARANG jual produk kompetitor XL tanpa izin tertulis sesuai kontrak." },
+  { id: "kurir-weekend", name: "🚚 Kurir/delivery part-time weekend", est: 500000, range: "estimasi Rp500rb–1,5jt/bln bila ada lowongan cocok",
+    detail: "SPX/kurir lokal umumnya minta KTP, SIM C, STNK aktif, motor layak. Jadwal gudang sering bentrok kerja 08.00–17.00 26 hari — hanya masuk akal shift weekend/libur, cek lowongan Jogja dulu. Bensin+perawatan Scoopy mengurangi bersihnya." },
+  { id: "ojol-lain", name: "🚫 Gojek / Grab / ShopeeFood", est: 0, range: "tidak bisa dengan Scoopy 2011",
+    detail: "Batas umur motor umumnya maks 8 tahun / minimal keluaran 2018 (Gojek resmi: maks 8 tahun, bukan tipe sport) — Scoopy karbu 2011 kemungkinan besar ditolak. Maxim tetap jalur ojol yang longgar (minimal ±2010). Motor sport impian pun tipe sport tidak diterima GoRide.", disabled: true }
+];
+function sanitizeExtraIncome(s) {
+  if (!s.extraIncome || typeof s.extraIncome !== "object") s.extraIncome = {};
+  var e = s.extraIncome;
+  if (!e.selected || typeof e.selected !== "object") e.selected = {};
+  if (!e.amounts || typeof e.amounts !== "object") e.amounts = {};
+  EXTRA_OPTIONS.forEach(function (o) {
+    var v = Number(e.amounts[o.id]);
+    e.amounts[o.id] = isFinite(v) && v >= 0 ? Math.round(v) : o.est;
+    e.selected[o.id] = !!e.selected[o.id] && !o.disabled;
+  });
+  if (typeof e.rowId !== "string") e.rowId = "";
+  if (!s.savingPlan || typeof s.savingPlan !== "object") s.savingPlan = {};
+  ["low", "high"].forEach(function (k, i) {
+    var v = Number(s.savingPlan[k]);
+    s.savingPlan[k] = isFinite(v) && v >= 0 ? Math.round(v) : (i === 0 ? 2000000 : 3000000);
+  });
+  return e;
+}
+function extraMonthly(s) {
+  var e = sanitizeExtraIncome(s || state);
+  return EXTRA_OPTIONS.reduce(function (a, o) { return a + (e.selected[o.id] ? e.amounts[o.id] : 0); }, 0);
+}
+function syncExtraRow(s) {
+  var e = sanitizeExtraIncome(s);
+  if (!Array.isArray(s.income)) return null;
+  var row = (e.rowId && s.income.filter(function (r) { return r.id === e.rowId; })[0]) ||
+    s.income.filter(function (r) { return /pemasukan tambahan/i.test(String(r.label || "")); })[0];
+  if (!row) { row = { id: e.rowId || "extra-income", label: "Pemasukan tambahan terpilih", amount: 0 }; s.income.push(row); }
+  e.rowId = row.id; row.amount = extraMonthly(s);
+  return row;
+}
+function applySavingV29(s) {
+  if (!s || typeof s !== "object" || s.savingV29) return false;
+  s.savingV29 = true;
+  if (!s.savingPlan) s.savingPlan = { low: 2000000, high: 3000000 };
+  if (!s.extraIncome) s.extraIncome = { selected: {}, amounts: {}, rowId: "extra-income" };
+  syncExtraRow(s);
+  return true;
+}
+
 var LS_KEY = "lifeos2027.v2"; /* kunci baru: data lama tidak dimuat, mulai dari 0 */
 var state = loadState();
 function loadState() {
@@ -632,7 +692,7 @@ function loadState() {
     var raw = localStorage.getItem(LS_KEY);
     if (!raw) return defaultState();
     var s = JSON.parse(raw), d = defaultState();
-    applyCatalogV17(s); applyTransportV18(s); applySalaryV19(s); applyMotorPlanV20(s); applyExpenseV27(s); applyApartmentV28(s); /* sebelum default diisi, agar state lama terdeteksi */
+    applyCatalogV17(s); applyTransportV18(s); applySalaryV19(s); applyMotorPlanV20(s); applyExpenseV27(s); applyApartmentV28(s); applySavingV29(s); /* sebelum default diisi, agar state lama terdeteksi */
     for (var k in d) if (s[k] === undefined) s[k] = d[k];
     /* Migrasi v7: Kebutuhan Bahan kini daftar statis saja — buang state
        bahan lama (harga/edit/sinkron v6) agar tidak error & tidak dipakai. */
@@ -644,6 +704,7 @@ function loadState() {
     sanitizeTransport(s); syncTransportRow(s);
     sanitizeSalary(s); syncSalaryRows(s);
     sanitizeMealPlan(s); syncMealRow(s);
+    sanitizeExtraIncome(s); syncExtraRow(s);
     if (!Array.isArray(s.targets) || !s.targets.length) s.targets = d.targets;
     if ("bahan" in s) delete s.bahan;
     /* Persist hasil migrasi/default agar flag sekali jalan tercatat
@@ -848,7 +909,7 @@ function roadmapAmount(key) {
   if (key === "pengeluaranPlan") return roadmapAmount("pengeluaranLain") + transportActiveCost(t);
   if (key === "danaAwal") return roadmapAmount("prorateXL") + roadmapAmount("sisaIServis");
   if (key === "saldoMulai") return roadmapAmount("danaAwal") - roadmapAmount("simC") - roadmapAmount("timbanganSF400");
-  if (key === "surplusJan") return roadmapAmount("gajiXL") - roadmapAmount("pengeluaranPlan");
+  if (key === "surplusJan") return roadmapAmount("gajiXL") + extraMonthly(state) - roadmapAmount("pengeluaranPlan");
   if (key === "surplusFeb") return roadmapAmount("gajiXL") + roadmapAmount("maxim") - roadmapAmount("pengeluaranPlan");
   if (key === "surplusMar") return roadmapAmount("surplusFeb") - roadmapAmount("gym");
   var ov = (state.roadmapAmounts && typeof state.roadmapAmounts === "object") ? state.roadmapAmounts[key] : undefined;
@@ -1507,6 +1568,64 @@ function renderMealCards() {
   });
 }
 
+
+function savingCardHTML() {
+  sanitizeExtraIncome(state);
+  var low = state.savingPlan.low, high = state.savingPlan.high;
+  var jan = roadmapAmount("surplusJan"), feb = roadmapAmount("surplusFeb"), mar = roadmapAmount("surplusMar");
+  function gap(v, t) { return v >= t ? '<span class="pos">✅ tercapai</span>' : '<span class="neg">kurang ' + rp(t - v) + "</span>"; }
+  return '<div class="card transport-card"><h3>🎯 Target Saving Bulanan — jalan ke financial freedom</h3>' +
+    '<p class="hint">Target saving <b>' + rp(low) + '–' + rp(high) + '/bln</b> (editable di bawah). Saving rencana = pemasukan (Insentif Kegiatan + Penjualan bila target + Maxim + pemasukan tambahan terpilih) − pengeluaran (kost ' + rp(roadmapAmount("kost")) + ', makan tier terpilih ' + rp(roadmapAmount("makan")) + ', transport aktif ' + rp(roadmapAmount("transportAktif")) + ', kuota/skincare/laundry estimasi, gym mulai Mar). Mengikuti skenario insentif + mode transport aktif.</p>' +
+    '<ul class="tight">' +
+    "<li>Jan (belum Maxim/gym): <b>" + rp(jan) + "/bln</b> — ke " + rp(low) + " " + gap(jan, low) + ", ke " + rp(high) + " " + gap(jan, high) + "</li>" +
+    "<li>Feb (+Maxim " + rp(roadmapAmount("maxim")) + "): <b>" + rp(feb) + "/bln</b> — ke " + rp(low) + " " + gap(feb, low) + ", ke " + rp(high) + " " + gap(feb, high) + "</li>" +
+    "<li>Mar dst (+Maxim −gym, saving menetap): <b>" + rp(mar) + "/bln</b> — ke " + rp(low) + " " + gap(mar, low) + ", ke " + rp(high) + " " + gap(mar, high) + "</li></ul>" +
+    '<div class="transport-grid">' +
+    '<div class="field"><label class="flabel">Target saving bawah / bulan</label><div class="money-wrap"><span>Rp</span><input type="number" inputmode="numeric" min="0" step="100000" value="' + low + '" data-saving-input="low"></div></div>' +
+    '<div class="field"><label class="flabel">Target saving atas / bulan</label><div class="money-wrap"><span>Rp</span><input type="number" inputmode="numeric" min="0" step="100000" value="' + high + '" data-saving-input="high"></div></div></div>' +
+    '<p class="hint mt" style="margin-bottom:0"><b>Jujur:</b> dengan gaji XLS saja saving ' + rp(low) + '–' + rp(high) + ' sangat berat — bahkan dengan insentif penjualan + Maxim standar saving menetap baru ±' + rp(mar) + '/bln. Tuasnya: Maxim kencang ke Rp1jt (+Rp500rb), mode Trans Jogja (+' + rp(Math.max(0, roadmapAmount("hematTJ"))) + '), tier makan hemat, insentif program/TURS bila cair (tidak dihitung), dan opsi pemasukan tambahan di kartu bawah. Milestone bertahap: Jan saving mulai, Feb Maxim jalan, Mar saving menetap naik, Jun/Jul setelah HP+motor+apartemen saving jadi dana financial freedom.</p></div>';
+}
+function extraIncomeCardHTML() {
+  var e = sanitizeExtraIncome(state);
+  return '<div class="card transport-card"><h3>💡 Opsi Pemasukan Tambahan Selain Maxim</h3>' +
+    '<p class="hint">Profilmu: kerja promotor XL 08.00–17.00, 26 hari, Scoopy karbu 2011 STNK hidup, kontrak melarang jual produk kompetitor XL tanpa izin tertulis. Centang opsi + edit estimasi bersihnya — yang terpilih masuk hitungan saving, surplus, ETA, dan gap April. Semua angka <b>estimasi, bukan penghasilan pasti</b>.</p>' +
+    EXTRA_OPTIONS.map(function (o) {
+      var on = !!e.selected[o.id];
+      return '<div class="note ' + (on ? "blue" : "") + ' mt"><b>' + o.name + "</b> — " + o.range + "<br>" + o.detail +
+        (o.disabled ? "" : '<div class="btnrow mt"><button type="button" class="btn small ' + (on ? "primary" : "") + '" data-extra-toggle="' + o.id + '">' + (on ? "✓ Dipilih" : "Pilih opsi ini") + "</button>" +
+        '<span class="money-wrap" style="max-width:190px"><span>Rp</span><input type="number" inputmode="numeric" min="0" step="50000" value="' + e.amounts[o.id] + '" data-extra-amount="' + o.id + '" aria-label="Estimasi bersih ' + o.id + '"></span><span class="muted">/bln estimasi</span></div>') +
+        "</div>";
+    }).join("") +
+    '<p class="hint mt" style="margin-bottom:0">Total pemasukan tambahan terpilih: <b>' + rp(extraMonthly(state)) + '/bln</b>. Catat realisasinya manual di Keuangan — estimasi ini hanya untuk proyeksi saving/gap.</p></div>';
+}
+function renderSavingCards() {
+  ["#roadmapSaving", "#financeSaving"].forEach(function (sel) { var b = $(sel); if (b) b.innerHTML = savingCardHTML(); });
+  ["#roadmapExtra", "#financeExtra"].forEach(function (sel) { var b = $(sel); if (b) b.innerHTML = extraIncomeCardHTML(); });
+  $$("[data-saving-input]").forEach(function (inp) {
+    inp.onchange = function () {
+      var v = Math.round(num(inp.value));
+      if (!isFinite(v) || v < 0) { renderAll(); return; }
+      sanitizeExtraIncome(state); state.savingPlan[inp.getAttribute("data-saving-input")] = v;
+      save(); renderAll();
+    };
+  });
+  $$("[data-extra-toggle]").forEach(function (btn) {
+    btn.onclick = function () {
+      var e = sanitizeExtraIncome(state), id = btn.getAttribute("data-extra-toggle");
+      e.selected[id] = !e.selected[id]; syncExtraRow(state); save(); renderAll();
+      toast("Opsi pemasukan diperbarui 💡", "Tambahan terpilih " + rp(extraMonthly(state)) + "/bln — saving & ETA terhitung ulang.", "💡");
+    };
+  });
+  $$("[data-extra-amount]").forEach(function (inp) {
+    inp.onchange = function () {
+      var v = Math.round(num(inp.value));
+      if (!isFinite(v) || v < 0) { renderAll(); return; }
+      sanitizeExtraIncome(state).amounts[inp.getAttribute("data-extra-amount")] = v;
+      syncExtraRow(state); save(); renderAll();
+    };
+  });
+}
+
 /* ---------- Kartu skenario motor impian vs realistis (v23) ---------- */
 
 function aprilCheckpointHTML() {
@@ -1606,6 +1725,7 @@ function renderRoadmap() {
   renderSalaryCards();
   renderTransportCards();
   renderMealCards();
+  renderSavingCards();
   var box = $("#roadmapList");
   if (!box) return;
   if (!state.roadmap || typeof state.roadmap !== "object") state.roadmap = {};
@@ -1767,6 +1887,7 @@ function renderFinance() {
   renderSalaryCards();
   renderTransportCards();
   renderMealCards();
+  renderSavingCards();
   $("#saldoAwal").value = Number(state.saldoAwal) || 0;
   $("#finSaldo").textContent = rp(saldoNow());
   var s = surplus();
