@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v23: milestone pribadi 6 bulan + kartu motor impian vs realistis; v22: tambah Ninja 250 (karbu/FI/SL Mono) + Yamaha R25 dicek 29 Des 2026, semua jauh di atas budget Rp8jt; v21: motor manual khusus kerja, Maxim tetap Scoopy karbu 2011; v20 target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v24: tenggat milestone Juli 2027; v23: milestone pribadi + kartu motor impian vs realistis; v22: tambah Ninja 250 (karbu/FI/SL Mono) + Yamaha R25 dicek 29 Des 2026, semua jauh di atas budget Rp8jt; v21: motor manual khusus kerja, Maxim tetap Scoopy karbu 2011; v20 target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp565.519 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -675,7 +675,7 @@ function renderDashboard() {
   $("#dashNotifStatus").textContent = notifStatusText();
 }
 
-/* ---------- Roadmap Des 2026 – Jun 2027 (v11: nominal editable) ----------
+/* ---------- Roadmap Des 2026 – Jul 2027 (v11: nominal editable) ----------
    Satu sumber per konsep: teks roadmap memakai token {konsep} dan
    nilainya dibaca dari ROADMAP_PLAN (plan awal) ditimpa override
    state.roadmapAmounts hasil edit pengguna — nominal sama di banyak
@@ -1108,10 +1108,10 @@ var ROADMAP = [
       "Gym + diet + skincare tetap jalan, jangan kendor setelah milestone",
       "Laptop/UT ditunda — jangan ganggu dana motor"
     ] },
-  { id: "2027-05-06", months: ["2027-05", "2027-06"], month: "Mei–Jun 2027", title: "Milestone Pribadi 6 Bulan · UT Ditunda", icon: "🏍️",
+  { id: "2027-05-06", months: ["2027-05", "2027-06", "2027-07"], month: "Mei–Jul 2027", title: "Milestone Pribadi Juli · UT Ditunda", icon: "🏍️",
     finance: [
       "Motor Second manual kopling {±targetMotor}: tercapai mengikuti ETA hitungan surplus (dengan insentif penjualan + Maxim lebih cepat; tanpa insentif lebih lama) — cek ETA hidup di Keuangan, jangan kunci tanggal",
-      "Pemasukan Mei–Jun 2027 bergantung perpanjangan kontrak (peluang dari achieve target insentif 3 bulan pertama) — sesuaikan nominal komponen di kartu Pemasukan bila kontrak berubah",
+      "Pemasukan Mei–Jul 2027 bergantung perpanjangan kontrak (peluang dari achieve target insentif 3 bulan pertama) — sesuaikan nominal komponen di kartu Pemasukan bila kontrak berubah",
       "Laptop UT + daftar/UKT UT ditunda dulu, bukan dihapus — katalog laptop tetap ada untuk rencana berikutnya"
     ],
     diet: [
@@ -1123,7 +1123,7 @@ var ROADMAP = [
       "Sunscreen tetap nomor satu"
     ],
     milestones: [
-      { icon: "⭐", label: "Milestone pribadi: HP + motor tercapai (target 6 bulan)", big: true },
+      { icon: "⭐", label: "Milestone pribadi: HP + motor tercapai (target Juli 2027)", big: true },
       { icon: "🏍️", label: "Motor second {±targetMotor} (ETA)", big: true },
       { icon: "🎓", label: "Laptop + UT ditunda", big: false },
       { icon: "⚖️", label: "Menuju berat ideal 60–65 kg", big: true }
@@ -1133,7 +1133,7 @@ var ROADMAP = [
       "Balik nama motor setelah deal (siapkan estimasi biayanya di luar harga unit)",
       "Laptop/UT ditunda: evaluasi lagi setelah motor beres",
       "Lanjut menuju berat ideal 60–65 kg",
-      "⭐ Milestone pribadi tercapai: HP + motor sudah di tangan (target 6 bulan)"
+      "⭐ Milestone pribadi tercapai: HP + motor sudah di tangan (target Juli 2027)"
     ] }
 ];
 var roadmapOpen = {}; /* periode yang sedang expand (hanya tampilan, tidak disimpan) */
@@ -1329,21 +1329,21 @@ function dreamMotorCardHTML() {
     return "mundur ±" + (Math.round(months * 10) / 10).toString().replace(".", ",") + " bulan";
   }
   var rows = [
-    { name: "🥇 Suzuki GSX-R150", price: "Rp12,00–16,00jt", ref: 12000000, tag: "Impian #1 — mengorbankan tenggat 6 bulan", cls: "neg" },
-    { name: "🥈 Honda CBR150R K45G", price: "Rp13,00–15,50jt", ref: 13000000, tag: "Impian #2 — mengorbankan tenggat 6 bulan", cls: "neg" },
-    { name: "🥉 Yamaha R15 V3", price: "terdekat Rp8,70jt", ref: 8700000, tag: "Stretch — masih mungkin dalam 6 bulan bila unit itu ada", cls: "" },
+    { name: "🥇 Suzuki GSX-R150", price: "Rp12,00–16,00jt", ref: 12000000, tag: "Impian #1 — mengorbankan tenggat Juli 2027", cls: "neg" },
+    { name: "🥈 Honda CBR150R K45G", price: "Rp13,00–15,50jt", ref: 13000000, tag: "Impian #2 — mengorbankan tenggat Juli 2027", cls: "neg" },
+    { name: "🥉 Yamaha R15 V3", price: "terdekat Rp8,70jt", ref: 8700000, tag: "Stretch — realistis untuk tenggat Juli 2027 bila unit itu ada", cls: "" },
     { name: "Yamaha R15 V2", price: "median ±Rp9,75jt", ref: 9750000, tag: "Stretch lebih berat", cls: "" },
     { name: "Yamaha Vixion NVA", price: "umumnya Rp9,20jt+", ref: 9200000, tag: "Stretch — fallback pilihanmu bila fairing tidak memungkinkan", cls: "" },
-    { name: "✅ Yamaha Vixion NVL", price: "median ±Rp7,68jt", ref: 7680000, tag: "Realistis — masuk budget, tenggat 6 bulan aman", cls: "pos" }
+    { name: "✅ Yamaha Vixion NVL", price: "median ±Rp7,68jt", ref: 7680000, tag: "Realistis — masuk budget, tenggat Juli 2027 aman", cls: "pos" }
   ];
-  return '<div class="card"><h3>⭐ Motor Impian vs Realistis — target 6 bulan</h3>' +
+  return '<div class="card"><h3>⭐ Motor Impian vs Realistis — target Juli 2027</h3>' +
     '<p class="hint">Prioritasmu: <b>GSX-R150 &gt; CBR K45G &gt; R15 &gt; Vixion NVA &gt; Vixion NVL (fallback realistis)</b>. Harga FB Marketplace DIY dicek 28 Des 2026. Target motor saat ini <b>' + rp(target) + '</b> (editable di Keuangan/Roadmap — tidak dinaikkan diam-diam; naikkan sendiri ke Rp8,70jt/Rp9,20jt bila memilih stretch). Selisih dihitung dari target saat ini, mundur ETA dari surplus rencana Mar <b>' + rp(surplusPlan) + '/bln</b> (transparan, berubah mengikuti editanmu).</p>' +
     '<ul class="tight">' + rows.map(function (r) {
       var diff = r.ref - target;
       var diffText = diff > 0 ? "+" + rp(diff) + " dari target" : rp(-diff) + " di bawah target";
       return "<li><b>" + r.name + "</b> — " + r.price + " · " + diffText + " · " + delayText(diff) + ' · <span class="' + r.cls + '">' + r.tag + "</span></li>";
     }).join("") + "</ul>" +
-    '<p class="hint" style="margin-bottom:0"><b>Kesimpulan jujur:</b> R15 V3 (+Rp700rb ≈ mundur ±2 minggu) dan NVA (+Rp1,2jt ≈ ±1 bulan) masih stretch yang masuk akal untuk tenggat Jun 2027. GSX/CBR (+Rp4–5jt ≈ ±3 bulan) berarti memilih motor impian <b>atau</b> tenggat 6 bulan — tidak dua-duanya, kecuali ada pemasukan ekstra. NVL tetap jalan paling aman. ⭐ Milestone pribadi: HP + motor tercapai (target 6 bulan).</p></div>';
+    '<p class="hint" style="margin-bottom:0"><b>Kesimpulan jujur:</b> R15 V3 (+Rp700rb ≈ mundur ±2 minggu) dan NVA (+Rp1,2jt ≈ ±1 bulan) dengan tenggat Juli 2027 stretch ini realistis — ada ±1 bulan napas ekstra dibanding target Juni. GSX/CBR (+Rp4–5jt ≈ ±3 bulan) berarti memilih motor impian <b>atau</b> tenggat Juli 2027 — tidak dua-duanya, kecuali ada pemasukan ekstra. NVL tetap jalan paling aman. ⭐ Milestone pribadi: HP + motor tercapai (target Juli 2027).</p></div>';
 }
 function renderDreamMotorCards() {
   ["#roadmapDreamMotor", "#gadgetDreamMotor"].forEach(function (sel) {
