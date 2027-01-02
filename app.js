@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    2027 Glow-Up & Life OS — logika aplikasi (vanilla JS)
-   Data utama: database Cloudflare D1 via /api/state TANPA login (v32: insentif penjualan 20% UMK 2027 Rp603.097 + krisis gaji pertama 5 Feb/Januari tanpa XLS/SIM-Maxim geser Feb; v31: harga aktual nadasaurus.web; v30: opsi jasa web @nadasaurus.web; v29: target saving Rp2-3jt + opsi pemasukan tambahan; v28: target ketiga tabungan apartemen 1 bulan Juni/Juli; v27: pengeluaran aktual kost Rp600rb + rombak makan 3 tier (hemat Rp650rb/seimbang Rp800rb/nyaman Rp950rb, estimasi Jogja); v26: skenario agresif April; v25: checkpoint ultah 26 Apr + gap; v24: tenggat milestone Juli 2027; v23: milestone pribadi + kartu motor impian vs realistis; v22: tambah Ninja 250 (karbu/FI/SL Mono) + Yamaha R25 dicek 29 Des 2026, semua jauh di atas budget Rp8jt; v21: motor manual khusus kerja, Maxim tetap Scoopy karbu 2011; v20 target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp603.097 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
+   Data utama: database Cloudflare D1 via /api/state TANPA login (v33: insentif penjualan Jan Rp565.519, mulai Feb 20% UMK 2027 Rp603.097 belum pasti; v32: krisis gaji pertama 5 Feb/Januari tanpa XLS/SIM-Maxim geser Feb; v31: harga aktual nadasaurus.web; v30: opsi jasa web @nadasaurus.web; v29: target saving Rp2-3jt + opsi pemasukan tambahan; v28: target ketiga tabungan apartemen 1 bulan Juni/Juli; v27: pengeluaran aktual kost Rp600rb + rombak makan 3 tier (hemat Rp650rb/seimbang Rp800rb/nyaman Rp950rb, estimasi Jogja); v26: skenario agresif April; v25: checkpoint ultah 26 Apr + gap; v24: tenggat milestone Juli 2027; v23: milestone pribadi + kartu motor impian vs realistis; v22: tambah Ninja 250 (karbu/FI/SL Mono) + Yamaha R25 dicek 29 Des 2026, semua jauh di atas budget Rp8jt; v21: motor manual khusus kerja, Maxim tetap Scoopy karbu 2011; v20 target HP Rp3jt -> Motor Second Rp8jt manual kopling (laptop UT + UKT ditunda, katalog laptop disimpan), katalog motor Jogja dicek 28 Des 2026; v19 pemasukan rencana acuan kontrak XL — Insentif Kegiatan Rp2.550.000 + Insentif Penjualan target 20% UMK ±Rp603.097 yang bisa dimatikan; transport v18 bensin Rp300rb vs Trans Jogja Rp5.400 PP/hari; katalog gadget v17 tetap 16 HP + 13 laptop).
    localStorage kunci "lifeos2027.v2" hanya cache offline + antrean.
    ============================================================ */
 
@@ -142,7 +142,7 @@ function defaultState() {
     catalogVersion: 17, /* katalog gadget v17: HP 16 + laptop 13 (migrasi sekali jalan) */
     transport: { mode: "bensin", bensin: 300000, tjTarif: 5400, tjHari: 26, rowId: "transport-bensin" },
     transportV18: true, /* bensin Rp300rb + opsi Trans Jogja sudah diterapkan (migrasi sekali jalan) */
-    salary: { kegiatan: 2550000, penjualan: 603097, penjualanAktif: true, kegiatanRowId: "salary-kegiatan", penjualanRowId: "salary-penjualan" },
+    salary: { kegiatan: 2550000, penjualanJanuari: 565519, penjualan: 603097, penjualanAktif: true, kegiatanRowId: "salary-kegiatan", penjualanRowId: "salary-penjualan" },
     salaryV19: true, /* pemasukan acuan kontrak XL sudah diterapkan (migrasi sekali jalan) */
     motorPlanV20: true, /* target motor Rp8jt ganti laptop+UKT ditunda (migrasi sekali jalan) */
     mealPlan: { tier: "seimbang", amounts: { hemat: 650000, seimbang: 800000, nyaman: 950000 }, rowId: "expense-makan" },
@@ -152,6 +152,7 @@ function defaultState() {
     extraIncome: { selected: {}, amounts: {}, rowId: "extra-income" },
     savingV29: true,
     crisisV32: true, /* UMK 2027 + gaji pertama Feb (migrasi sekali jalan) */
+    umkFebV33: true, /* insentif Jan lama, Feb UMK 2027 */
     reminders: { pagi: true, siang: true, malam: true, eksfo: true },
     lastFired: {},
     geminiKey: ""
@@ -422,10 +423,11 @@ function applyTransportV18(s) {
 /* ---------- Pemasukan acuan kontrak v19 (satu sumber) ----------
    state.salary: Insentif Kegiatan Rp2.550.000/bln (dibayar tgl 5
    bulan berikutnya, prorata bila tidak full) + Insentif Penjualan
-   bila target tercapai 20% UMK Kota Jogja 2027 (Rp3.015.487 ->
-   Rp603.097 mulai kerja Januari, dibayar tgl 15 bulan berikutnya,
-   TIDAK dijamin sampai perusahaan memakai UMK 2027 — bukti
-   insentif Januari cair 15 Februari —
+   bila target tercapai: kerja Januari asumsi lama Rp565.519
+   (20% UMK 2026), mulai kerja Februari 20% UMK Kota Jogja 2027
+   (Rp3.015.487 -> Rp603.097), dibayar tgl 15 bulan berikutnya.
+   Kenaikan Februari TIDAK dijamin sampai perusahaan memakai UMK
+   2027 — bukti insentif Februari cair 15 Maret —
    bisa dimatikan untuk skenario tanpa insentif penjualan).
    Total rencana default Rp3.153.097/bln menggantikan asumsi lama
    Rp3.175.387. Baris pemasukan Keuangan SELALU = komponen aktif,
@@ -436,11 +438,11 @@ function applyTransportV18(s) {
    Rp100.000 = Rp116.800) ditanggung perusahaan — info saja, bukan
    pemasukan/pengeluaran. Kontrak 22 Des 2026-21 Mar 2027, 26 hari
    kerja; Perpanjangan berpeluang bila target insentif tercapai selama 3 bulan pertama; Apr-Jun 2027 bergantung perpanjangan itu. */
-var SALARY_DEFAULT = { kegiatan: 2550000, penjualan: 603097, penjualanAktif: true };
+var SALARY_DEFAULT = { kegiatan: 2550000, penjualanJanuari: 565519, penjualan: 603097, penjualanAktif: true };
 function sanitizeSalary(s) {
   if (!s.salary || typeof s.salary !== "object" || Array.isArray(s.salary)) s.salary = {};
   var t = s.salary, d = SALARY_DEFAULT;
-  ["kegiatan", "penjualan"].forEach(function (k) {
+  ["kegiatan", "penjualanJanuari", "penjualan"].forEach(function (k) {
     var v = Number(t[k]);
     t[k] = isFinite(v) && v >= 0 ? Math.round(v) : d[k];
   });
@@ -508,7 +510,7 @@ function applySalaryV19(s) {
   if (!oldT && edited !== null && edited !== 0 && edited !== 3175387) {
     kegiatan = Math.max(0, Math.round(edited) - penjualan);
   }
-  s.salary = { kegiatan: kegiatan, penjualan: penjualan, penjualanAktif: aktif,
+  s.salary = { kegiatan: kegiatan, penjualanJanuari: (oldT && isFinite(Number(oldT.penjualanJanuari))) ? Math.max(0, Math.round(Number(oldT.penjualanJanuari))) : SALARY_DEFAULT.penjualanJanuari, penjualan: penjualan, penjualanAktif: aktif,
     kegiatanRowId: gajiRow ? gajiRow.id : "salary-kegiatan", penjualanRowId: "salary-penjualan" };
   if (s.roadmapAmounts && typeof s.roadmapAmounts === "object") delete s.roadmapAmounts.gajiXL;
   syncSalaryRows(s);
@@ -721,12 +723,22 @@ function applyCrisisV32(s) {
 
 var LS_KEY = "lifeos2027.v2"; /* kunci baru: data lama tidak dimuat, mulai dari 0 */
 var state = loadState();
+/* Migrasi v33 sekali jalan: UMK 2027 kemungkinan baru berlaku
+   Februari. Insentif kerja Januari tetap Rp565.519 (cair 15 Feb),
+   mulai kerja Februari Rp603.097 (cair 15 Mar, belum pasti).
+   Hanya isi field Januari bila belum ada; editan custom aman. */
+function applyUmkFebV33(s) {
+  if (!s || typeof s !== "object" || s.umkFebV33) return;
+  if (!s.salary || typeof s.salary !== "object") s.salary = {};
+  if (!isFinite(Number(s.salary.penjualanJanuari))) s.salary.penjualanJanuari = 565519;
+  s.umkFebV33 = true;
+}
 function loadState() {
   try {
     var raw = localStorage.getItem(LS_KEY);
     if (!raw) return defaultState();
     var s = JSON.parse(raw), d = defaultState();
-    applyCatalogV17(s); applyTransportV18(s); applySalaryV19(s); applyMotorPlanV20(s); applyExpenseV27(s); applyApartmentV28(s); applySavingV29(s); applyCrisisV32(s); /* sebelum default diisi, agar state lama terdeteksi */
+    applyCatalogV17(s); applyTransportV18(s); applySalaryV19(s); applyMotorPlanV20(s); applyExpenseV27(s); applyApartmentV28(s); applySavingV29(s); applyCrisisV32(s); applyUmkFebV33(s); /* sebelum default diisi, agar state lama terdeteksi */
     for (var k in d) if (s[k] === undefined) s[k] = d[k];
     /* Migrasi v7: Kebutuhan Bahan kini daftar statis saja — buang state
        bahan lama (harga/edit/sinkron v6) agar tidak error & tidak dipakai. */
@@ -910,7 +922,8 @@ var ROADMAP_AMOUNT_LABELS = {
   simC: "SIM C", timbanganSF400: "Timbangan SF-400", saldoMulai: "Saldo mulai rencana (= uang tersisa)",
   gajiXL: "Total pemasukan XL rencana (turunan)",
   insentifKegiatan: "Insentif Kegiatan XL per bulan",
-  insentifPenjualan: "Insentif Penjualan XL bila target tercapai (20% UMK)",
+  insentifPenjualan: "Insentif Penjualan XL mulai Feb bila target (20% UMK 2027, belum pasti)",
+  insentifPenjualanJanuari: "Insentif Penjualan XL Januari bila target (asumsi lama, cair 15 Feb)",
   kost: "Kost per bulan (aktual)", makan: "Makan / belanja bahan per bulan (tier terpilih)",
   kuota: "Kuota per bulan (estimasi, belum tahu)", skincareRutin: "Skincare rutin per bulan (estimasi, belum tahu)",
   laundryDarurat: "Laundry / darurat per bulan (estimasi, belum tahu)",
@@ -932,6 +945,7 @@ function roadmapAmount(key) {
   var sal = sanitizeSalary(state);
   if (key === "insentifKegiatan") return sal.kegiatan;
   if (key === "insentifPenjualan") return sal.penjualanAktif ? sal.penjualan : 0;
+  if (key === "insentifPenjualanJanuari") return sal.penjualanAktif ? sal.penjualanJanuari : 0;
   if (key === "gajiXL") return salaryTotal(sal);
   var t = sanitizeTransport(state);
   if (key === "bensin") return t.bensin;
@@ -952,7 +966,7 @@ function roadmapAmount(key) {
      dikurangi tunggakan kost + SIM C + top-up Maxim; Maxim baru
      jalan Maret. Maret dst: gaji + Maxim - pengeluaran - gym. */
   if (key === "surplusJan") return extraMonthly(state) - roadmapAmount("pengeluaranPlan");
-  if (key === "surplusFeb") return roadmapAmount("gajiXL") + extraMonthly(state) -
+  if (key === "surplusFeb") return roadmapAmount("insentifKegiatan") + roadmapAmount("insentifPenjualanJanuari") + extraMonthly(state) -
     roadmapAmount("pengeluaranPlan") - roadmapAmount("tunggakanKost") -
     roadmapAmount("simC") - roadmapAmount("topupMaxim");
   if (key === "surplusMar") return roadmapAmount("gajiXL") + roadmapAmount("maxim") +
@@ -1008,9 +1022,10 @@ function roadmapTargetConcept(id) {
   return id === "hp" ? "targetHP" : id === "motor" ? "targetMotor" : id === "apartemen" ? "targetApartemen" : null;
 }
 function syncRoadmapFromFinance(key, value) {
-  if (key === "insentifKegiatan" || key === "insentifPenjualan") {
+  if (key === "insentifKegiatan" || key === "insentifPenjualan" || key === "insentifPenjualanJanuari") {
     var sal = sanitizeSalary(state);
     if (key === "insentifKegiatan") sal.kegiatan = Math.max(0, Math.round(Number(value) || 0));
+    else if (key === "insentifPenjualanJanuari") { sal.penjualanJanuari = Math.max(0, Math.round(Number(value) || 0)); if (sal.penjualanJanuari > 0) sal.penjualanAktif = true; }
     else { sal.penjualan = Math.max(0, Math.round(Number(value) || 0)); if (sal.penjualan > 0) sal.penjualanAktif = true; }
     syncSalaryRows(state);
     return;
@@ -1029,7 +1044,7 @@ function syncRoadmapFromFinance(key, value) {
   state.roadmapAmounts[key] = Math.max(0, Math.round(Number(value) || 0));
 }
 function syncFinanceFromRoadmap(key, value) {
-  if (key === "insentifKegiatan" || key === "insentifPenjualan") {
+  if (key === "insentifKegiatan" || key === "insentifPenjualan" || key === "insentifPenjualanJanuari") {
     syncSalaryRows(state);
     return "Baris komponen di Keuangan ikut berubah — total pemasukan rencana " +
       rp(salaryTotal()) + "/bln, surplus & ETA terhitung ulang.";
@@ -1167,23 +1182,23 @@ function bindRoadmapAmounts() {
     var t = sanitizeTransport(state);
     var transportEdited = t.mode !== "bensin" || t.bensin !== 300000 || t.tjTarif !== 5400 || t.tjHari !== 26;
     var salR = sanitizeSalary(state);
-    var salaryEdited = salR.kegiatan !== 2550000 || salR.penjualan !== 603097 || !salR.penjualanAktif;
+    var salaryEdited = salR.kegiatan !== 2550000 || salR.penjualanJanuari !== 565519 || salR.penjualan !== 603097 || !salR.penjualanAktif;
     var mpR = sanitizeMealPlan(state);
     var mealEdited = mpR.tier !== "seimbang" || mpR.amounts.hemat !== 650000 || mpR.amounts.seimbang !== 800000 || mpR.amounts.nyaman !== 950000;
     var has = (state.roadmapAmounts && Object.keys(state.roadmapAmounts).length > 0) || transportEdited || salaryEdited || mealEdited;
     if (!has) { toast("Sudah plan awal", "Nominal Roadmap masih persis rencana awal — belum ada editan.", "🗺️"); return; }
-    if (!confirm("Reset semua nominal Roadmap ke plan awal (termasuk transport mode Bensin Rp300.000 / Trans Jogja Rp5.400 x 26 hari dan pemasukan kontrak Insentif Kegiatan Rp2.550.000 + Insentif Penjualan Rp603.097 aktif)? Baris transport & komponen pemasukan di Keuangan ikut kembali ke plan awal; saldo/transaksi/target lain TIDAK diubah.")) return;
+    if (!confirm("Reset semua nominal Roadmap ke plan awal (termasuk transport mode Bensin Rp300.000 / Trans Jogja Rp5.400 x 26 hari dan pemasukan kontrak Insentif Kegiatan Rp2.550.000 + Insentif Penjualan Jan Rp565.519 / mulai Feb Rp603.097 aktif)? Baris transport & komponen pemasukan di Keuangan ikut kembali ke plan awal; saldo/transaksi/target lain TIDAK diubah.")) return;
     state.roadmapAmounts = {};
     state.transport = { mode: "bensin", bensin: 300000, tjTarif: 5400, tjHari: 26, rowId: t.rowId };
     syncTransportRow(state);
-    state.salary = { kegiatan: 2550000, penjualan: 603097, penjualanAktif: true,
+    state.salary = { kegiatan: 2550000, penjualanJanuari: 565519, penjualan: 603097, penjualanAktif: true,
       kegiatanRowId: salR.kegiatanRowId, penjualanRowId: salR.penjualanRowId };
     syncSalaryRows(state);
     state.mealPlan = { tier: "seimbang", amounts: { hemat: 650000, seimbang: 800000, nyaman: 950000 }, rowId: mpR.rowId };
     syncMealRow(state);
     ["kost", "kuota", "skincareRutin", "laundryDarurat"].forEach(function (k) { syncFinanceFromRoadmap(k, roadmapAmount(k)); });
     save(); renderAll();
-    toast("Nominal Roadmap kembali ke plan awal ↺", "Kost Rp600.000, makan tier seimbang Rp800.000, transport Bensin Rp300.000/bln, pemasukan kontrak Rp2.550.000 + Rp603.097 aktif; saldo/transaksi/target lain tidak diubah.", "🗺️");
+    toast("Nominal Roadmap kembali ke plan awal ↺", "Kost Rp600.000, makan tier seimbang Rp800.000, transport Bensin Rp300.000/bln, pemasukan kontrak Rp2.550.000 + penjualan Jan Rp565.519 / Feb Rp603.097 aktif; saldo/transaksi/target lain tidak diubah.", "🗺️");
   };
 }
 var ROADMAP = [
@@ -1217,7 +1232,7 @@ var ROADMAP = [
     ] },
   { id: "2027-01", months: ["2027-01"], month: "Jan 2027", title: "Bertahan: Januari Tanpa Gaji XLS", icon: "📱",
     finance: [
-      "Pemasukan XL acuan kontrak {±gajiXL/bln} = Insentif Kegiatan {insentifKegiatan} (cair tgl 5 bln berikutnya) + Insentif Penjualan target {insentifPenjualan} (20% UMK, cair tgl 15, hanya bila target tercapai — matikan di kartu Pemasukan di atas untuk skenario tanpa insentif penjualan). Mengedit komponen ikut mengubah barisnya di Keuangan",
+      "Pemasukan XL acuan kontrak mulai Februari {±gajiXL/bln} = Insentif Kegiatan {insentifKegiatan} (cair tgl 5 bln berikutnya) + Insentif Penjualan target {insentifPenjualan} (20% UMK 2027, cair tgl 15 bln berikutnya, hanya bila target tercapai; khusus kerja Januari {insentifPenjualanJanuari} cair 15 Feb — matikan di kartu Pemasukan di atas untuk skenario tanpa insentif penjualan). Mengedit komponen ikut mengubah barisnya di Keuangan",
       "Pengeluaran plan dasar {±pengeluaranPlan/bln} — kost aktual {kost} + makan tier terpilih {makan} (rombak dari Rp350rb yang terlalu ketat; atur tier di kartu Makan) + kuota {kuota} + skincare {skincareRutin} + laundry/darurat {laundryDarurat} (tiga terakhir estimasi, belum tahu) + transport aktif {transportAktif/bln} (sebelum gym {gym} mulai Mar)",
       "Transport: bensin {bensin/bln} vs Trans Jogja {tjTarif} PP/hari x {tjHari} = {tjBulanan/bln} — hemat {hematTJ/bln} kalau naik Trans Jogja (pilih mode & edit di kartu Transport di atas)",
       "⚠️ Januari TANPA pemasukan XLS (tutup buku tgl 20, masuk 25 Des; iServis tidak cair): surplus Jan {±surplusJan/bln} = defisit pengeluaran plan — mode bertahan, potong pengeluaran yang bisa ditunda, negosiasi kost dibayar Februari sekalian Januari",
@@ -1252,7 +1267,7 @@ var ROADMAP = [
     ] },
   { id: "2027-02", months: ["2027-02"], month: "Feb 2027", title: "Gaji Pertama + SIM/Maxim + Nabung", icon: "🏍️",
     finance: [
-      "Gaji pertama XLS: 5 Feb Insentif Kegiatan {insentifKegiatan} + 15 Feb Insentif Penjualan {insentifPenjualan} bila target (20% UMK 2027, belum pasti sampai terbukti cair) — catat manual per komponen saat masuk",
+      "Gaji pertama XLS: 5 Feb Insentif Kegiatan {insentifKegiatan} + 15 Feb Insentif Penjualan Januari {insentifPenjualanJanuari} bila target (asumsi lama); mulai kerja Februari insentif penjualan {insentifPenjualan} (20% UMK 2027, belum pasti sampai terbukti cair 15 Mar) — catat manual per komponen saat masuk",
       "Februari bayar tunggakan kost {tunggakanKost} sekalian Januari + SIM C {simC} + top-up Maxim {topupMaxim}; Maxim jalan Maret pakai Scoopy karbu 2011: tambahan {±maxim/bln}",
       "Surplus turunan Feb {±surplusFeb/bln} (= gaji pertama − pengeluaran plan − tunggakan − SIM − top-up) — bulan pemulihan, bukan bulan nabung besar",
       "Sunscreen makin wajib: kerja + ngojek = matahari terus",
@@ -1496,11 +1511,12 @@ function salaryCardHTML() {
     "</div>" +
     '<div class="transport-grid">' +
       numField("kegiatan", "Insentif Kegiatan / bulan (cair tgl 5)", sal.kegiatan) +
-      numField("penjualan", "Insentif Penjualan bila target (cair tgl 15)", sal.penjualan) +
+      numField("penjualanJanuari", "Insentif Penjualan Januari bila target (cair 15 Feb)", sal.penjualanJanuari) +
+      numField("penjualan", "Insentif Penjualan mulai Februari bila target (cair tgl 15 bln berikutnya)", sal.penjualan) +
     "</div>" +
     '<div class="note blue transport-calc">' +
       "Insentif Kegiatan: <b>" + rp(sal.kegiatan) + "/bln</b> (prorata bila tidak full; ketidakhadiran selain sakit dokter dipotong 1/jumlah hari kegiatan) · " +
-      "Insentif Penjualan: <b>" + (sal.penjualanAktif ? rp(sal.penjualan) + "/bln" : "dimatikan (skenario aman)") + "</b> = 20% UMK Kota Jogja 2027 (Rp3.015.487) mulai kerja Januari, hanya bila target tercapai. <b>Belum pasti</b> sampai perusahaan memakai UMK 2027 — bukti insentif Januari cair 15 Februari.<br>" +
+      "Insentif Penjualan Januari: <b>" + (sal.penjualanAktif ? rp(sal.penjualanJanuari) : "dimatikan (skenario aman)") + "</b> (asumsi lama, cair 15 Feb). Mulai kerja Februari: <b>" + (sal.penjualanAktif ? rp(sal.penjualan) + "/bln" : "dimatikan") + "</b> = 20% UMK Kota Jogja 2027 (Rp3.015.487), hanya bila target tercapai. <b>Belum pasti</b> sampai perusahaan memakai UMK 2027 — bukti insentif Februari cair 15 Maret.<br>" +
       "Total pemasukan rencana: <b>" + rp(total) + "/bln</b>" +
       (sal.penjualanAktif ? " · skenario tanpa insentif penjualan: <b>" + rp(tanpa) + "/bln</b>" : " · kalau target tercapai totalnya <b>" + rp(sal.kegiatan + sal.penjualan) + "/bln</b>") +
       " (surplus sekarang " + rp(surplus()) + "/bln, mengikuti skenario ini + mode transport)." +
@@ -1538,11 +1554,11 @@ function renderSalaryCards() {
       }
       var sal = sanitizeSalary(state);
       sal[key] = v;
-      if (key === "penjualan" && v > 0) sal.penjualanAktif = true;
+      if ((key === "penjualan" || key === "penjualanJanuari") && v > 0) sal.penjualanAktif = true;
       syncSalaryRows(state);
       save(); renderAll();
       toast("Pemasukan rencana diperbarui 💼",
-        "Kegiatan " + rp(sal.kegiatan) + " + Penjualan " +
+        "Kegiatan " + rp(sal.kegiatan) + " + Penjualan Jan " + rp(sal.penjualanJanuari) + " / Feb " +
         (sal.penjualanAktif ? rp(sal.penjualan) : "dimatikan") + " = " + rp(salaryTotal()) +
         "/bln, surplus " + rp(surplus()) + "/bln.", "💼");
     };
@@ -1585,7 +1601,7 @@ function mealCardHTML() {
         '<div class="btnrow mt"><button type="button" class="btn small ' + (on ? "primary" : "") + '" data-meal-tier="' + t.id + '">' + (on ? "✓ Tier aktif" : "Pilih tier ini") + "</button>" +
         '<span class="money-wrap" style="max-width:190px"><span>Rp</span><input type="number" inputmode="numeric" min="0" step="10000" value="' + amt + '" data-meal-amount="' + t.id + '" aria-label="Nominal tier ' + t.id + '"></span></div></div>';
     }).join("") +
-    '<p class="hint mt" style="margin-bottom:0"><b>Jujur:</b> sejak v32 Januari tanpa gaji XLS dan gaji pertama baru Februari, proyeksi April/Juli turun jauh dari rencana lama — angka di atas sudah memasukkan defisit Januari, tunggakan kost, SIM, dan Maxim mulai Maret. Tier hemat membantu, tapi HP+motor April/Juli butuh pemasukan ekstra nyata; tidak dijanjikan.</p></div>';
+    '<p class="hint mt" style="margin-bottom:0"><b>Jujur:</b> sejak v32/v33 Januari tanpa gaji XLS dan gaji pertama baru Februari, proyeksi April/Juli turun jauh dari rencana lama — angka di atas sudah memasukkan defisit Januari, tunggakan kost, SIM, dan Maxim mulai Maret. Tier hemat membantu, tapi HP+motor April/Juli butuh pemasukan ekstra nyata; tidak dijanjikan.</p></div>';
 }
 function renderMealCards() {
   var html = mealCardHTML();
@@ -1744,7 +1760,7 @@ function dreamMotorCardHTML() {
     { name: "🥉 Yamaha R15 V3", price: "terdekat Rp8,70jt", ref: 8700000, tag: "Stretch — hanya bila ada pemasukan ekstra", cls: "" },
     { name: "Yamaha R15 V2", price: "median ±Rp9,75jt", ref: 9750000, tag: "Stretch lebih berat", cls: "" },
     { name: "Yamaha Vixion NVA", price: "umumnya Rp9,20jt+", ref: 9200000, tag: "Stretch — fallback pilihanmu bila fairing tidak memungkinkan", cls: "" },
-    { name: "✅ Yamaha Vixion NVL", price: "median ±Rp7,68jt", ref: 7680000, tag: "Paling realistis — masuk budget, ETA mengikuti proyeksi v32", cls: "pos" }
+    { name: "✅ Yamaha Vixion NVL", price: "median ±Rp7,68jt", ref: 7680000, tag: "Paling realistis — masuk budget, ETA mengikuti proyeksi v33", cls: "pos" }
   ];
   return '<div class="card"><h3>⭐ Motor Impian vs Realistis — target Juli 2027</h3>' +
     '<p class="hint">Prioritasmu: <b>GSX-R150 &gt; CBR K45G &gt; R15 &gt; Vixion NVA &gt; Vixion NVL (fallback realistis)</b>. Harga FB Marketplace DIY dicek 28 Des 2026. Target motor saat ini <b>' + rp(target) + '</b> (editable di Keuangan/Roadmap — tidak dinaikkan diam-diam; naikkan sendiri ke Rp8,70jt/Rp9,20jt bila memilih stretch). Selisih dihitung dari target saat ini, mundur ETA dari surplus rencana Mar <b>' + rp(surplusPlan) + '/bln</b> (transparan, berubah mengikuti editanmu).</p>' +
@@ -1754,7 +1770,7 @@ function dreamMotorCardHTML() {
       return "<li><b>" + r.name + "</b> — " + r.price + " · " + diffText + " · " + delayText(diff) + ' · <span class="' + r.cls + '">' + r.tag + "</span></li>";
     }).join("") + "</ul>" +
     aprilCheckpointHTML() + aprilAggressiveHTML() + apartmentHTML() +
-    '<p class="hint" style="margin-bottom:0"><b>Kesimpulan jujur v32:</b> setelah Januari tanpa gaji dan gaji pertama Februari, bahkan NVL pun ETA-nya mengikuti proyeksi baru di atas — bukan lagi aman Juli secara otomatis. R15/NVA/GSX/CBR hanya masuk akal bila pemasukan ekstra nyata menutup gap. Fokus terdekat: bertahan Januari, gaji pertama Februari, tunggakan beres, SIM/Maxim jalan Maret.</p></div>';
+    '<p class="hint" style="margin-bottom:0"><b>Kesimpulan jujur v33:</b> setelah Januari tanpa gaji dan gaji pertama Februari, bahkan NVL pun ETA-nya mengikuti proyeksi baru di atas — bukan lagi aman Juli secara otomatis. R15/NVA/GSX/CBR hanya masuk akal bila pemasukan ekstra nyata menutup gap. Fokus terdekat: bertahan Januari, gaji pertama Februari, tunggakan beres, SIM/Maxim jalan Maret.</p></div>';
 }
 function renderDreamMotorCards() {
   ["#roadmapDreamMotor", "#gadgetDreamMotor"].forEach(function (sel) {
